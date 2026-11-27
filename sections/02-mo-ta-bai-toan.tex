@@ -1,0 +1,62 @@
+\section{Mô tả bài toán}
+
+Hệ thống nhận đầu vào là một file CSV và cột mục tiêu do người dùng chọn; đầu ra là một mô hình đã đánh giá và một endpoint dự đoán có khóa riêng để ứng dụng khác gọi tới.
+
+\subsection{Đối tượng sử dụng}
+
+\begin{table}[H]
+\centering
+\caption{Các tác nhân của hệ thống}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm} L L}
+\toprule
+\textbf{Tác nhân} & \textbf{Nhu cầu} & \textbf{Cách truy cập} \\
+\midrule
+Người dùng nghiệp vụ / nhà phân tích & Tải dữ liệu, huấn luyện, xem kết quả, triển khai mô hình & Giao diện web, đăng nhập tài khoản \\
+Ứng dụng khách (CRM, website\dots) & Gửi dữ liệu mới, nhận kết quả dự đoán & HTTP API với header \code{X-Api-Key} của endpoint \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Quy trình nghiệp vụ}
+
+\begin{enumerate}
+  \item \textbf{Tải dữ liệu:} người dùng tải CSV (hoặc dùng dữ liệu mẫu); hệ thống lập hồ sơ cột, xem trước, thống kê giá trị thiếu và dòng trùng.
+  \item \textbf{Tiền xử lý:} chọn cột mục tiêu và các cột đặc trưng; cắt khoảng trắng, chuẩn hóa giá trị thiếu, bỏ dòng trùng và dòng thiếu nhãn. Mỗi lần xử lý sinh ra một phiên bản dữ liệu mới, bất biến.
+  \item \textbf{Tạo thí nghiệm:} chọn loại bài toán (phân loại, hồi quy hoặc tự suy luận) và ngân sách thời gian huấn luyện 10--600 giây; job được đưa vào hàng đợi.
+  \item \textbf{Huấn luyện:} worker nhận job, giữ riêng khoảng 20\% dữ liệu làm tập kiểm tra, huấn luyện AutoGluon/\allowbreak LightGBM trên phần còn lại, ghi leaderboard, đường cong học và chỉ số đánh giá.
+  \item \textbf{Triển khai:} từ một job hoàn thành, người dùng tạo endpoint; hệ thống cấp một khóa ngẫu nhiên 256 bit và chỉ lưu băm SHA-256 của khóa.
+  \item \textbf{Dự đoán:} gửi tối đa 100 dòng JSON mỗi lần qua Playground hoặc cURL; có thể xoay khóa hoặc thu hồi endpoint.
+\end{enumerate}
+
+\subsection{Yêu cầu chức năng}
+
+\begin{table}[H]
+\centering
+\caption{Yêu cầu chức năng}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3cm} L}
+\toprule
+\textbf{Nhóm} & \textbf{Chức năng} \\
+\midrule
+Xác thực & Đăng nhập qua Hosted UI, OAuth Authorization Code + PKCE, làm mới token, đăng xuất \\
+Dữ liệu & Upload trực tiếp bằng URL ký tạm, hồ sơ cột, xem trước, thư viện dataset có phân trang \\
+Thí nghiệm & Tạo, theo dõi trạng thái, hủy khi đang chờ, thử lại \\
+Đánh giá & Leaderboard, đường cong học; phân loại: accuracy, balanced accuracy, weighted F1, confusion matrix; hồi quy: MAE, RMSE, R² \\
+Triển khai & Tạo endpoint, xoay khóa, thu hồi, danh sách mô hình đang phục vụ \\
+Dự đoán & Playground gửi JSON, xem kết quả và độ trễ, mẫu lệnh cURL \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Yêu cầu phi chức năng}
+
+\begin{itemize}
+  \item \textbf{Co giãn theo tải:} số worker huấn luyện tăng theo số job trong hàng đợi, về 0 sau 15 phút rảnh.
+  \item \textbf{Tin cậy:} mỗi job có lease và heartbeat 30 giây; job lỗi nhiều lần được chuyển vào hàng đợi lỗi (DLQ) và đánh dấu FAILED.
+  \item \textbf{Bảo mật:} mọi tài nguyên gắn với chủ sở hữu; frontend không giữ thông tin xác thực hạ tầng; không nhận file mô hình từ người dùng.
+  \item \textbf{Giới hạn đầu vào:} CSV UTF-8, tối đa 10 MB, 100.000 dòng, 200 cột.
+  \item \textbf{Khả dụng:} giao diện tiếng Việt, responsive, có trạng thái loading, lỗi và rỗng rõ ràng.
+\end{itemize}
+
+\subsection{Phạm vi}
+
+Giao diện hiển thị tám loại bài toán (phân loại ảnh, phát hiện đối tượng, phân vùng ngữ nghĩa, phân vùng đối tượng, phân loại bảng, hồi quy bảng, phân loại văn bản, dự báo chuỗi thời gian). Phiên bản hiện tại chỉ huấn luyện và dự đoán \textbf{dữ liệu bảng} (phân loại và hồi quy) với LightGBM; các bài toán còn lại đã có cấu hình và kiểm tra cấu trúc dữ liệu nhưng chưa có bộ huấn luyện.

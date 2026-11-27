@@ -1,0 +1,14 @@
+\section{Đặt vấn đề}
+
+Nhóm xây dựng \textbf{Stratus -- Cloud AutoML Studio}: một nền tảng web cho phép người không chuyên về học máy đi trọn quy trình \textbf{CSV $\rightarrow$ tiền xử lý $\rightarrow$ huấn luyện $\rightarrow$ triển khai $\rightarrow$ dự đoán} mà không phải tự cài đặt môi trường ML hay quản lý máy chủ.
+
+Trong thực tế, nhiều doanh nghiệp vừa và nhỏ, phòng ban nghiệp vụ hoặc sinh viên có sẵn dữ liệu dạng bảng (khách hàng, giao dịch, bán hàng) và muốn trả lời các câu hỏi như ``khách hàng nào sắp rời bỏ dịch vụ?'' hay ``doanh thu tháng tới khoảng bao nhiêu?''. Để làm được, họ thường gặp các rào cản sau:
+
+\begin{itemize}
+  \item \textbf{Rào cản kỹ năng:} cần biết Python, pandas, chọn thuật toán, chia tập train/test, đánh giá mô hình.
+  \item \textbf{Rào cản hạ tầng:} huấn luyện cần máy đủ mạnh; để máy chạy liên tục thì tốn chi phí, tắt đi thì không có sẵn khi cần.
+  \item \textbf{Rào cản đưa vào sử dụng:} một mô hình nằm trong notebook không thể gọi được từ ứng dụng khác; cần đóng gói, cấp endpoint, bảo vệ bằng khóa truy cập.
+  \item \textbf{Rào cản quản lý:} khó theo dõi các lần thử nghiệm, phiên bản dữ liệu, kết quả đánh giá và mô hình nào đang được dùng.
+\end{itemize}
+
+Bài toán đặt ra là xây dựng một hệ thống AutoML chạy trên nền tảng đám mây, giao diện tiếng Việt, tự động hóa toàn bộ vòng đời mô hình cho dữ liệu dạng bảng; tài nguyên tính toán chỉ được cấp khi có việc và tự thu hồi khi rảnh.

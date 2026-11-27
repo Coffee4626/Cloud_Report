@@ -1,0 +1,12 @@
+\section{Tính cấp thiết}
+
+Dữ liệu dạng bảng là loại dữ liệu phổ biến nhất trong doanh nghiệp, nhưng khoảng cách giữa ``có dữ liệu'' và ``có mô hình dùng được'' vẫn lớn. Một nền tảng AutoML trên đám mây thu hẹp khoảng cách đó ở bốn điểm:
+
+\begin{enumerate}
+  \item \textbf{Dân chủ hóa học máy.} Người dùng nghiệp vụ tự xây mô hình dự đoán (ví dụ dự đoán khách hàng rời bỏ qua cột \code{churn} trong dữ liệu mẫu) mà không cần viết code hay chọn thuật toán; AutoGluon tự xử lý đặc trưng và chọn cấu hình.
+  \item \textbf{Tối ưu chi phí tính toán.} Huấn luyện là tải theo đợt, không liên tục. Kiến trúc hàng đợi + worker co giãn từ 0 chỉ trả tiền máy khi có job, thay vì duy trì một máy chủ chạy 24/7.
+  \item \textbf{Rút ngắn thời gian đưa mô hình vào sử dụng.} Mô hình huấn luyện xong có thể triển khai thành endpoint ngay trong cùng giao diện, có khóa riêng, xoay và thu hồi được; ứng dụng khác gọi trực tiếp qua HTTP.
+  \item \textbf{Minh bạch và có thể truy vết.} Mỗi bước tiền xử lý tạo phiên bản dữ liệu bất biến; mỗi thí nghiệm lưu leaderboard, đường cong học và chỉ số trên tập kiểm tra độc lập, nên biết rõ mô hình nào đến từ dữ liệu nào và đáng tin đến đâu.
+\end{enumerate}
+
+Về mặt học thuật, bài toán phù hợp với đề bài vì nó cần đúng những đặc tính mà điện toán đám mây mang lại: lưu trữ đối tượng, hàng đợi bất đồng bộ, tính toán co giãn, serverless cho suy luận, quản lý danh tính và giám sát -- thay vì chỉ đưa một ứng dụng web lên một máy chủ.

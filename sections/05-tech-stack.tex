@@ -1,0 +1,34 @@
+\section{Tech stack}
+
+Hệ thống dùng React + TypeScript cho giao diện, Python cho toàn bộ backend và AutoGluon/LightGBM cho học máy; mọi dịch vụ backend chạy từ \textbf{một Docker image duy nhất}.
+
+\begin{table}[H]
+\centering
+\caption{Công nghệ sử dụng}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{1.8cm} L}
+\toprule
+\textbf{Lớp} & \textbf{Công nghệ} & \textbf{Phiên bản} & \textbf{Vai trò / lý do lựa chọn} \\
+\midrule
+Frontend & React & 19 & Xây dựng giao diện dạng component: landing, wizard tạo thí nghiệm, registry, playground \\
+Frontend & TypeScript & 5.7 & Kiểu tĩnh cho model dữ liệu API, giảm lỗi khi giao diện lớn (khoảng 6.700 dòng) \\
+Frontend & Vite & 6 & Dev server nhanh, proxy \code{/api} sang backend, build tĩnh \\
+Frontend & lucide-react & 0.468 & Bộ icon SVG nhẹ \\
+Frontend & SVG tự vẽ & -- & Đường cong học, confusion matrix, sơ đồ pipeline mà không cần thư viện chart \\
+Frontend & Nginx & 1.27 & Phục vụ file tĩnh trong container khi chạy local \\
+Frontend & Runtime config (\code{config.js}) & -- & Sinh khi build từ biến môi trường, đổi địa chỉ API/đăng nhập mà không sửa code \\
+Backend & Python & 3.12 & Ngôn ngữ chung cho API, worker và suy luận, cùng hệ sinh thái với thư viện ML \\
+Backend & boto3 & 1.40+ & SDK truy cập lưu trữ đối tượng, hàng đợi, cơ sở dữ liệu NoSQL \\
+Học máy & AutoGluon Tabular & 1.4.0 & AutoML: tự xử lý đặc trưng, chia validation, chọn cấu hình \\
+Học máy & LightGBM & qua AutoGluon & Gradient boosting nhanh, chạy tốt trên CPU, giữ image nhỏ \\
+Đóng gói & Docker, Docker Compose & Compose v2 & Một image cho API, worker, inference, DLQ; Compose dựng toàn bộ hệ thống trên máy cá nhân \\
+Local & LocalStack & 4.0.3 & Giả lập S3, SQS, DynamoDB để phát triển mà không tốn phí \\
+Kiểm thử & unittest + Moto & Moto 5 & Unit/integration test backend với dịch vụ giả lập \\
+Kiểm thử & Node test runner & Node 22 & Test logic dữ liệu và cấu hình frontend \\
+Kiểm thử & Smoke test (\code{scripts/\allowbreak smoke.py}) & -- & Chạy thật upload $\rightarrow$ train $\rightarrow$ deploy $\rightarrow$ predict cho cả phân loại và hồi quy \\
+CI & GitHub Actions & -- & Mỗi push: test backend, lint template hạ tầng, test + build frontend \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Mẫu thiết kế backend:} Strategy (\code{MLTask} cho từng loại bài toán), Factory với danh sách đăng ký tường minh (\code{TaskFactory}, không import code từ input người dùng), Template Method (\code{TabularTask}), Repository/Adapter cho lưu trữ và hàng đợi, và một composition root (\code{runtime.py}) là nơi duy nhất nối service với hạ tầng cụ thể. Nhờ đó cùng một mã nguồn chạy được cả trên LocalStack và trên cloud thật.

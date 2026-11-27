@@ -1,0 +1,59 @@
+\section{Kiến trúc hệ thống}
+
+Stratus tách thành ba luồng độc lập: \textbf{quản trị} (giao diện $\rightarrow$ API), \textbf{huấn luyện} (hàng đợi $\rightarrow$ worker) và \textbf{suy luận} (ứng dụng khách $\rightarrow$ dịch vụ dự đoán), dùng chung một lớp lưu trữ. Huấn luyện tốn vài phút nên không bao giờ chạy trong request HTTP.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture.png}
+\caption{Kiến trúc logic của Stratus}
+\label{fig:architecture}
+\end{figure}
+
+API controller cũng ghi metadata và cấp URL ký tạm; trình duyệt tải CSV thẳng vào lưu trữ đối tượng bằng URL đó (hai mũi tên này lược bớt trong Hình~\ref{fig:architecture} cho gọn).
+
+\subsection{Thành phần}
+
+\begin{table}[H]
+\centering
+\caption{Các thành phần chính và mã nguồn tương ứng}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}p{4.3cm} L}
+\toprule
+\textbf{Thành phần} & \textbf{Mã nguồn} & \textbf{Trách nhiệm} \\
+\midrule
+Frontend SPA & \code{frontend/src} & Landing, danh mục bài toán, wizard tạo thí nghiệm, registry mô hình, playground, sơ đồ pipeline; gọi API qua \code{api.ts}, đọc cấu hình từ \code{config.js} \\
+API controller & \code{app/controller.py}, \code{app/http.py} & Route upload/dataset/job/deployment, validate body, lấy owner từ token, map mã lỗi, CORS \\
+Dịch vụ dữ liệu & \code{app/datasets.py} & Ticket upload, profile CSV, snapshot bất biến, tiền xử lý tất định \\
+Dịch vụ job & \code{app/services.py} & Tạo/hủy/thử lại job, triển khai, xoay và thu hồi khóa \\
+Training worker & \code{app/worker.py}, \code{app/tasks/} & Poll hàng đợi, claim job có điều kiện, heartbeat lease, huấn luyện, đánh giá, đóng gói model \\
+Dịch vụ suy luận & \code{app/predict.py} & Kiểm tra khóa (so sánh hằng thời gian), tải và cache model, kiểm tra feature, trả dự đoán \\
+Xử lý DLQ & \code{app/dlq.py} & Chuyển job hết lượt thử sang FAILED khi không còn lease hoạt động \\
+Adapter hạ tầng & \code{app/\allowbreak infrastructure/\allowbreak aws.py}, \code{app/runtime.py} & Repository, artifact store, job queue; composition root nối service với hạ tầng \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Luồng huấn luyện}
+
+\begin{enumerate}
+  \item API xác minh dataset, loại bài toán và cột mục tiêu, lưu job trạng thái QUEUED rồi gửi job ID vào hàng đợi.
+  \item Worker nhận message, claim job bằng cập nhật có điều kiện (QUEUED hoặc lease đã hết hạn) và bật bảo vệ khỏi scale-in.
+  \item Cứ 30 giây worker gia hạn lease và thời gian ẩn message; nhiều worker có thể huấn luyện song song, mỗi worker một job.
+  \item Worker giữ riêng khoảng 20\% dữ liệu làm tập kiểm tra (seed 42, phân tầng với phân loại), huấn luyện trên phần còn lại, ghi leaderboard, đường cong học và chỉ số.
+  \item Model được nén ZIP, lưu theo khóa \code{models/\allowbreak<job\_id>/\allowbreak<attempt\_owner>.zip}; job chỉ chuyển COMPLETED khi lease owner còn khớp.
+  \item Job crash nhiều lần rơi vào DLQ và được đánh dấu FAILED.
+\end{enumerate}
+
+\subsection{Luồng suy luận}
+
+Ứng dụng khách gửi \code{POST /predict/\{id\}} kèm \code{X-Api-Key}. Dịch vụ suy luận so băm SHA-256 của khóa với bản lưu, kiểm tra trạng thái deployment và phiên bản runtime, tải model ZIP (kiểm tra path traversal, symlink, giới hạn giải nén), cache trên instance đang ấm rồi trả dự đoán cho tối đa 100 dòng.
+
+\subsection{Nguyên tắc thiết kế}
+
+\begin{itemize}
+  \item \textbf{Một image, nhiều vai trò:} API, worker, suy luận và xử lý DLQ chạy cùng một Docker image, chỉ khác lệnh khởi động; model và runtime phải cùng digest.
+  \item \textbf{Controller nhẹ:} controller không import AutoGluon/pandas; chỉ worker và dịch vụ suy luận nạp thư viện ML.
+  \item \textbf{Frontend không giữ khóa hạ tầng:} không gọi trực tiếp cơ sở dữ liệu hay hàng đợi; khóa deployment chỉ nằm trong bộ nhớ React.
+  \item \textbf{Metadata một bảng:} job, dataset, deployment chung một bảng với tiền tố khóa; chỉ mục phụ \code{by-owner} cho phép liệt kê theo người dùng bằng Query, không Scan.
+  \item \textbf{Chạy local được:} Docker Compose dựng frontend (cổng 3000), API (8000), worker và LocalStack (4566) giả lập lưu trữ, hàng đợi, CSDL; model vẫn được huấn luyện thật.
+\end{itemize}

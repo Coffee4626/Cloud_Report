@@ -1,0 +1,47 @@
+% Báo cáo Bài tập lớn – Điện toán đám mây
+% Biên dịch: .\build.ps1   (XeLaTeX, chạy 2 lần cho mục lục)
+\documentclass[12pt,a4paper]{article}
+\usepackage[fontsize=13pt]{scrextend} % cỡ chữ 13pt theo chuẩn báo cáo
+
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Consolas}[Scale=0.9]
+
+\usepackage[top=2cm,bottom=2cm,left=3cm,right=2cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\listfigurename}{Danh sách hình vẽ}
+\renewcommand{\listtablename}{Danh sách bảng}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{2em} % tránh chữ tràn lề phải
+
+\begin{document}
+
+\input{sections/00-cover}
+\tableofcontents
+\newpage
+
+\input{sections/01-dat-van-de}
+\input{sections/02-mo-ta-bai-toan}
+\input{sections/03-tinh-cap-thiet}
+\input{sections/04-kien-truc}
+\input{sections/05-tech-stack}
+\input{sections/06-trien-khai-cloud}
+
+\end{document}
