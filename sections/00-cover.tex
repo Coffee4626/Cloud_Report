@@ -1,22 +1,38 @@
+% ===== Thông tin bìa: điền vào các trường dưới đây =====
+\newcommand{\coverClass}{INT3319E 2}
+\newcommand{\coverMembers}{%
+  \textbf{Sinh viên thực hiện:} & Lê Đức Lưu & -- & 24021557 \\[6pt]
+   & Hoàng Văn Thái & -- & 24021621 \\[6pt]
+   & Nguyễn Thành Đạt & -- & 24021405 \\[6pt]
+   & Đào Đình Bình & -- & 24021389 \\[14pt]
+}
+% ========================================================
 \begin{titlepage}
-\centering
-{\large TÊN TRƯỜNG / KHOA}\\[0.3cm]
-\rule{0.6\textwidth}{0.4pt}\\[3cm]
-
-{\Large\bfseries BÁO CÁO BÀI TẬP LỚN}\\[0.4cm]
-{\large Môn: Điện toán đám mây}\\[1.5cm]
-
-{\LARGE\bfseries STRATUS -- CLOUD AUTOML STUDIO}\\[0.4cm]
-{\large Nền tảng AutoML cho dữ liệu dạng bảng trên điện toán đám mây}\\[3cm]
-
-\begin{tabular}{ll}
-Giảng viên: & \textit{(điền tên)} \\
-Lớp:        & \textit{(điền mã lớp)} \\
-Nhóm:       & \textit{(điền số nhóm)} \\
-Thành viên: & \textit{(họ tên -- MSSV)} \\
-            & \textit{(họ tên -- MSSV)} \\
-\end{tabular}
-
+\begin{tikzpicture}[remember picture,overlay]
+\draw[black,line width=1.8pt] ($(current page.north west)+(1.5cm,-1.3cm)$) rectangle ($(current page.south east)+(-1.5cm,1.3cm)$);
+\draw[black!70,line width=.4pt] ($(current page.north west)+(1.75cm,-1.55cm)$) rectangle ($(current page.south east)+(-1.75cm,1.55cm)$);
+\end{tikzpicture}\par
+\centering\setstretch{1.15}
+\vspace*{.6cm}
+{\fontsize{14}{20}\selectfont\bfseries ĐẠI HỌC QUỐC GIA HÀ NỘI\par
+TRƯỜNG ĐẠI HỌC CÔNG NGHỆ\par}
+\vspace{1.2cm}
+\includegraphics[width=4.2cm]{figures/uet-logo.png}\par
+\vspace{1.4cm}
+{\fontsize{14}{18}\selectfont BÁO CÁO BÀI TẬP LỚN\par}
+\vspace{6pt}
+{\fontsize{13}{17}\selectfont\itshape Môn học: INT3319E -- Điện toán đám mây\par}
+\vspace{1.3cm}
+\rule{.8\textwidth}{.4pt}\par
+\vspace{.6cm}
+{\fontsize{14.5}{23}\selectfont\bfseries STRATUS: NỀN TẢNG HỌC MÁY TỰ ĐỘNG HÓA\\TỪ HUẤN LUYỆN MÔ HÌNH ĐẾN TRIỂN KHAI\par}
+\vspace{.6cm}
+\rule{.8\textwidth}{.4pt}\par
+\vspace{1.5cm}
+{\fontsize{13}{16}\selectfont
+\begin{tabular}{@{}l@{\hspace{.7cm}}l@{\hspace{1.2cm}}c@{\hspace{.3cm}}l@{}}
+\coverMembers
+\textbf{Lớp:} & \coverClass & & \\
+\end{tabular}\par}
 \vfill
-{\large Hà Nội, \today}
 \end{titlepage}

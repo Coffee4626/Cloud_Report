@@ -1,0 +1,148 @@
+\section{Cấu hình dịch vụ AWS}\label{app:aws-config}
+Backend production đặt tại region \code{ap-southeast-2} (Sydney). Bảng dưới đây ghi các thông số cấu hình theo \pathcode{infra/template.yaml} và \pathcode{docs/deployment-status.md}.
+\begin{longtable}{P{3.1cm} P{11.5cm}}
+\caption{Thông số cấu hình từng dịch vụ}\\
+\toprule Dịch vụ & Cấu hình \\\midrule\endfirsthead
+\toprule Dịch vụ & Cấu hình \\\midrule\endhead
+Amazon S3 & Bucket private, Block Public Access, AES256, versioning, HTTPS-only; staging \code{uploads/} có lifecycle 1 ngày; presigned POST hạn 900 giây. \\
+DynamoDB & Một bảng PAY\_PER\_REQUEST; GSI \code{by-owner}; mã hóa; Point-in-Time Recovery; Retain khi xóa/thay stack. \\
+Amazon SQS & Long polling 20 giây, visibility 3.600 giây, mã hóa SQS-managed; redrive sau 3 lần nhận. \\
+SQS DLQ & Lưu message tối đa 14 ngày; Lambda processor đồng bộ trạng thái job lỗi. \\
+EC2 worker & Amazon Linux 2023 x86\_64; Docker; production \code{m7i-flex.large} (2 vCPU/8 GiB), mặc định template \code{t3.large}. \\
+EC2 Auto Scaling & Min/desired 0; max production 1 (template cho phép 1--10); scale-in protection khi đang huấn luyện. \\
+EC2 inference & \code{m7i-flex.large}, 2 vCPU/8 GiB; luôn chạy; cổng 8080 private, chỉ nhận từ security group của Lambda proxy. \\
+Amazon EBS & gp3 50 GiB/worker, 30 GiB/máy inference, mã hóa, xóa cùng instance. \\
+Amazon ECR & Tag bất biến; worker/Lambda/inference tham chiếu image bằng digest. \\
+AWS Lambda & Controller, Predict (proxy), DLQ processor; x86\_64; 512 MB (giới hạn tài khoản); timeout 28 giây; proxy timeout HTTP 25 giây. \\
+API Gateway & REST API regional, stage \code{prod}; rate 10 request/giây, burst 20; CORS theo frontend origin; Cognito authorizer cho route quản trị. \\
+Amazon Cognito & User pool chỉ cho admin tạo người dùng (\code{AllowAdminCreateUserOnly}); Hosted UI; public client không secret; authorization code + PKCE S256; ID/access token 60 phút, refresh token 1 ngày; callback \code{<origin>/auth/callback}~\cite{cognito}. \\
+IAM & Role riêng theo chức năng; predictor chỉ đọc metadata và model; worker đọc datasets, ghi models, cập nhật job; không đưa access key vào frontend. \\
+CloudWatch & Log retention 7 ngày; alarm tuổi message $>$ 1.200 giây trong 3 chu kỳ; alarm lỗi predictor $\geq$ 3 lỗi/5 phút. \\
+VPC & Hai public subnet có Internet Gateway, không NAT Gateway; security group không inbound; IMDSv2 bắt buộc. \\
+AWS Budgets & Tùy chọn: 10 USD/tháng, cảnh báo khi chi phí thực tế vượt 80\%. \\
+\bottomrule\end{longtable}
+
+\subsection{Giới hạn đầu vào}
+\begin{table}[H]\centering\caption{Các ngưỡng kỹ thuật trong pipeline dữ liệu bảng}
+\small\begin{tabularx}{\textwidth}{P{5.2cm} L}
+\toprule Đại lượng & Giá trị trong mã nguồn \\\midrule
+CSV upload & UTF-8; tối đa 10.000.000 byte \\
+Kích thước bảng & Tối đa 100.000 dòng; 2--200 cột \\
+Tên cột & Duy nhất, không rỗng, tối đa 128 ký tự \\
+Ngân sách fit & Số nguyên từ 10 đến 600 giây \\
+Batch suy luận & Từ 1 đến 100 dòng JSON \\
+Artifact sau giải nén & Tối đa 1.000.000.000 byte \\
+Phân trang metadata & 30 bản ghi/trang \\
+\bottomrule\end{tabularx}\end{table}
+
+\section{API chi tiết}\label{app:api}
+\subsection{Danh mục endpoint}
+\begin{longtable}{P{1.9cm} P{6.1cm} P{6.3cm}}
+\caption{Thiết kế HTTP API}\\
+\toprule Method & Route & Nghiệp vụ \\\midrule\endfirsthead
+\toprule Method & Route & Nghiệp vụ \\\midrule\endhead
+GET & \pathcode{/health} & Thông tin sức khỏe API. \\
+POST & \pathcode{/uploads} & Tạo dataset ID và presigned POST. \\
+POST & \pathcode{/datasets/<id>/complete} & Xác nhận upload, snapshot, profile. \\
+GET & \pathcode{/datasets} & Liệt kê theo owner và cursor. \\
+GET & \pathcode{/datasets/<id>} & Chi tiết profile và lineage. \\
+POST & \pathcode{/datasets/<id>/preprocess} & Tạo dataset dẫn xuất bất biến. \\
+POST & \pathcode{/jobs} & Submit job; trả 202. \\
+GET & \pathcode{/jobs}, \pathcode{/jobs/<id>} & Danh sách và trạng thái/metrics. \\
+POST & \pathcode{/jobs/<id>/cancel} & Hủy job QUEUED. \\
+POST & \pathcode{/jobs/<id>/retry} & Tạo job mới từ FAILED/CANCELLED. \\
+POST & \pathcode{/deploy} & Tạo deployment và trả key; 201. \\
+GET & \pathcode{/deployments} & Liệt kê deployment của owner. \\
+GET & \pathcode{/deployments/<id>} & Chi tiết deployment công khai cho owner. \\
+POST & \pathcode{/deployments/<id>/key} & Xoay key, vô hiệu key trước. \\
+DELETE & \pathcode{/deployments/<id>} & Chuyển REVOKED. \\
+POST & \pathcode{/predict/<id>} & Batch predictions; dùng X-Api-Key. \\
+\bottomrule\end{longtable}
+Route quản trị sử dụng danh tính Cognito trên cloud; request prediction xác thực bằng deployment key. Với preflight OPTIONS, hệ thống trả CORS trước khi yêu cầu danh tính. API quy định 400 cho payload/schema sai, 401 cho xác thực, 404 cho tài nguyên không thuộc phạm vi truy cập, 409 cho xung đột trạng thái và 500 cho lỗi nội bộ ngoài dự kiến.
+
+\subsection{Ví dụ gọi dự đoán}
+Deployment được tạo từ job hoàn thành; khóa gốc chỉ trả tại thời điểm cấp/xoay khóa. Ví dụ tích hợp suy luận:
+\begin{Code}
+curl -X POST "$API_URL/predict/$DEPLOYMENT_ID" \
+  -H "Content-Type: application/json" \
+  -H "X-Api-Key: $DEPLOYMENT_KEY" \
+  -d '{"rows":[{"age":28,"monthly_spend":49,
+       "tenure_months":12,"support_tickets":1,"plan":"standard"}]}'
+
+{"predictions":["no"]}
+\end{Code}
+Đây là ví dụ contract với schema churn; giá trị trả về phụ thuộc mô hình và dữ liệu đã học. Ứng dụng tích hợp nên giữ key tại backend của mình và gọi qua kết nối HTTPS. Không nhúng key vào tài nguyên frontend công khai.
+
+\section{Phiên bản công nghệ}\label{app:versions}
+\begin{table}[H]\centering\caption{Phiên bản thư viện và công cụ}
+\small\begin{tabularx}{\textwidth}{P{4.2cm} P{2.6cm} L}
+\toprule Công nghệ & Phiên bản & Ghi chú \\\midrule
+React, React DOM & 19 & Giao diện workspace \\
+TypeScript & 5.7.x & Kiểu API, task, dataset, job \\
+Vite & 6.x & Dev server, production build \\
+Lucide React & 0.468.x & Icon SVG \\
+Node.js & 22 (CI) & Test runner, build, script cấu hình \\
+Python & 3.12 & Controller, worker, inference \\
+Boto3 & $\geq$1.40, $<$2 & SDK AWS \\
+PyTorch, torchvision & 2.10.0, 0.25.0 & Mô hình ảnh, chạy CPU \\
+AutoGluon Tabular & 1.4.0 & \code{hyperparameters=\{"GBM": \{\}\}}, \code{fit\_weighted\_ensemble=False} \\
+Docker & linux/amd64 & Base \code{public.ecr.aws/lambda/python:3.12}~\cite{lambdaimage} \\
+LocalStack & 4.0.3 & S3/SQS/DynamoDB cục bộ \\
+Moto & 5.x & Giả lập AWS trong unit/integration test \\
+\bottomrule\end{tabularx}\end{table}
+
+\section{Lệnh chạy, kiểm tra và triển khai}\label{app:commands}
+\subsection{Chạy hệ thống trên máy phát triển}
+\begin{Code}
+docker compose up --build -d --wait
+# Web: http://localhost:3000
+# API: http://localhost:8000
+python3 scripts/smoke.py --task all
+
+docker compose --profile lambda up -d inference
+python3 scripts/lambda_smoke.py
+docker compose --profile lambda stop inference
+\end{Code}
+Sau khi mở web, chọn phân loại bảng hoặc hồi quy bảng, nạp CSV hoặc dữ liệu mẫu, xác định target, preprocessing và chạy thí nghiệm. Trang kết quả cho phép deploy và gọi Playground. LocalStack cung cấp adapter storage/queue/metadata; worker và predictor sử dụng AutoGluon/LightGBM.
+
+\subsection{Các lệnh kiểm tra mã nguồn}
+\begin{Code}
+python -m unittest discover -s tests -v
+cfn-lint infra/*.yaml
+bash -n scripts/deploy.sh
+docker compose config --quiet
+cd frontend
+npm ci
+npm test
+npm run build
+\end{Code}
+
+
+\subsection{Tham số triển khai cloud tiêu biểu}
+\begin{Code}
+export AWS_PROFILE=<your-authorized-profile>
+export AWS_DEFAULT_REGION=ap-southeast-2
+export STACK_NAME=stratus-automl
+export MAX_WORKERS=1
+export WORKER_INSTANCE_TYPE=m7i-flex.large
+export FRONTEND_ORIGIN=https://int3319e-cloud-final.binhyb2.workers.dev
+export CONTROL_MEMORY_MB=512
+export PREDICT_MEMORY_MB=512
+export INFERENCE_MODE=ec2
+export INFERENCE_INSTANCE_TYPE=m7i-flex.large
+ENABLE_API=true bash scripts/deploy.sh
+\end{Code}
+Giá trị memory cần được chọn theo quota tài khoản và kích thước model; template cho phép cấu hình độc lập controller/predictor. Lệnh triển khai tạo tài nguyên có tính phí và chỉ thực hiện trong tài khoản được cấp quyền. Trong pipeline phát hành Cloudflare, root \code{frontend}, build \code{npm run build}, deploy \code{npx wrangler deploy}. Cấu hình public gồm API URL, AWS region, Cognito client ID và Cognito domain; không gồm khóa hạ tầng.
+
+
+\subsection{Cấu hình Cloudflare Workers Builds}
+\begin{table}[H]\centering\caption{Thiết lập build giao diện trên Cloudflare}
+\small\begin{tabularx}{\textwidth}{P{4.4cm} L}
+\toprule Thiết lập & Giá trị \\\midrule
+Địa chỉ production & \url{https://int3319e-cloud-final.binhyb2.workers.dev} \\
+Root directory & \code{frontend} \\
+Lệnh build / deploy & \code{npm run build} / \code{npx wrangler deploy} \\
+\code{wrangler.jsonc} & assets \code{./dist}; \code{not\_found\_handling=single-page-application} để mở trực tiếp \code{/app/...} và \code{/auth/callback}~\cite{cfbuild,cfspa} \\
+API base URL & Truyền qua runtime config, giữ stage \code{/prod} \\
+\bottomrule\end{tabularx}\end{table}
+

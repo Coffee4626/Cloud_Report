@@ -1,47 +1,82 @@
-% Báo cáo Bài tập lớn – Điện toán đám mây
-% Biên dịch: .\build.ps1   (XeLaTeX, chạy 2 lần cho mục lục)
+% Biên dịch bằng XeLaTeX: ./build.sh hoặc .\build.ps1
 \documentclass[12pt,a4paper]{article}
-\usepackage[fontsize=13pt]{scrextend} % cỡ chữ 13pt theo chuẩn báo cáo
-
+\usepackage[fontsize=13pt]{scrextend}
+\usepackage{lmodern}
 \usepackage{fontspec}
-\setmainfont{Times New Roman}
-\setmonofont{Consolas}[Scale=0.9]
-
-\usepackage[top=2cm,bottom=2cm,left=3cm,right=2cm]{geometry}
+\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}[Scale=0.85]}{\setmonofont{texgyrecursor-regular.otf}[Scale=0.85,BoldFont=texgyrecursor-bold.otf,ItalicFont=texgyrecursor-italic.otf]}
+\usepackage[top=2.3cm,bottom=2.3cm,left=3cm,right=2cm,headheight=16pt]{geometry}
 \usepackage{setspace}
-\onehalfspacing
-\usepackage{graphicx}
-\usepackage{float}
-\usepackage{booktabs}
-\usepackage{tabularx}
-\usepackage{array}
-\usepackage{enumitem}
-\setlist{itemsep=2pt,topsep=4pt}
-\usepackage{xcolor}
-\usepackage[hidelinks]{hyperref}
-\usepackage{caption}
+\setstretch{1.25}
+\usepackage{graphicx,float,booktabs,tabularx,longtable,array,enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage[table]{xcolor}
+\usepackage{tikz,titlesec,tcolorbox}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\usepackage{xurl}
+\usepackage[hidelinks,unicode]{hyperref}
+\usepackage{caption,fancyhdr,needspace,fvextra,etoolbox,pdflscape}
+\definecolor{stratus}{HTML}{000000}
+\definecolor{pale}{HTML}{F2F2F2}
+\definecolor{reportline}{HTML}{BFBFBF}
+\definecolor{reportteal}{HTML}{000000}
+\newcommand{\sectionprefix}{Chương}
+\titleformat{\section}{\Large\bfseries}{\sectionprefix~\thesection:}{.5em}{}
+\titlespacing*{\section}{0pt}{1.2em}{1em}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{1em}{}
+\titlespacing*{\subsection}{0pt}{1.1em}{.6em}
+\newtcolorbox{reportbox}[1]{colback=white,colframe=black!55,boxrule=.5pt,arc=0mm,left=4mm,right=4mm,top=2mm,bottom=2mm,title=#1,coltitle=black,colbacktitle=black!6,fonttitle=\bfseries}
 
+\newtcolorbox{problembox}[1]{colback=red!3,colframe=red!70!black,boxrule=.7pt,arc=0mm,left=4mm,right=4mm,top=2mm,bottom=2mm,title=#1,coltitle=white,colbacktitle=red!70!black,fonttitle=\bfseries,coltext=red!70!black,fontupper=\itshape}
+\hypersetup{pdftitle={Stratus: Nền tảng học máy tự động hóa từ huấn luyện mô hình đến triển khai},pdfauthor={Nhóm thực hiện đồ án Stratus},pdfsubject={AutoML, Cloudflare, AWS, MLOps}}
 \renewcommand{\contentsname}{Mục lục}
 \renewcommand{\figurename}{Hình}
 \renewcommand{\tablename}{Bảng}
-\renewcommand{\listfigurename}{Danh sách hình vẽ}
-\renewcommand{\listtablename}{Danh sách bảng}
-
+\renewcommand{\refname}{Tài liệu tham khảo}
+\renewcommand{\listfigurename}{Danh mục hình vẽ}
+\renewcommand{\listtablename}{Danh mục bảng}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\code}[1]{\texttt{#1}}
-\setlength{\emergencystretch}{2em} % tránh chữ tràn lề phải
-
+\newcommand{\pathcode}[1]{\path{#1}}
+\setlist{itemsep=2pt,topsep=5pt,leftmargin=*}
+\setlength{\emergencystretch}{3em}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{1cm}
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{3}
+\renewcommand{\arraystretch}{1.17}
+\renewcommand{\topfraction}{.85}\renewcommand{\bottomfraction}{.7}\renewcommand{\textfraction}{.12}\renewcommand{\floatpagefraction}{.75}\setcounter{topnumber}{3}\setcounter{totalnumber}{4}
+\captionsetup{font=small,labelfont=bf}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\sectionmark}[1]{\markboth{\sectionprefix~\thesection.~#1}{}}
+\fancyhead[L]{\small\leftmark}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\DefineVerbatimEnvironment{Code}{Verbatim}{fontsize=\footnotesize,breaklines=true,breakanywhere=true,frame=single,framesep=3mm}
+\AtBeginEnvironment{longtable}{\small\setstretch{1.15}}
+\pretocmd{\section}{\Needspace{8\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{5\baselineskip}}{}{}
 \begin{document}
-
 \input{sections/00-cover}
+\pagenumbering{roman}
+\input{sections/00-summary}
+\clearpage
+\begingroup\setstretch{1.1}
 \tableofcontents
-\newpage
-
+\endgroup
+\markboth{Mục lục}{}
+\clearpage
+\pagenumbering{arabic}
 \input{sections/01-dat-van-de}
-\input{sections/02-mo-ta-bai-toan}
-\input{sections/03-tinh-cap-thiet}
 \input{sections/04-kien-truc}
 \input{sections/05-tech-stack}
 \input{sections/06-trien-khai-cloud}
-
+\input{sections/07-cong-nghe-ml}
+\input{sections/08-chuc-nang-api}
+\input{sections/09-kiem-thu}
+\input{sections/11-huong-phat-trien}
+\clearpage\input{sections/12-tai-lieu-tham-khao}
+\clearpage\appendix\renewcommand{\sectionprefix}{Phụ lục}\input{sections/13-phu-luc}
 \end{document}

@@ -1,0 +1,19 @@
+\input{figures/diagrams/style.inc}
+\begin{tikzpicture}
+\path[use as bounding box] (0,-.3) rectangle (16,9.9);
+\node[heading] at (.2,9.35) {Mô hình chỉ tạo giá trị khi ứng dụng gọi được};
+\component{req}{2.6}{7.5}{4.5}{blue}{laptop-code}{Dữ liệu khách hàng mới}{JSON + deployment ID + API key}
+\component{auth}{8}{7.5}{4.5}{violet}{key}{Xác thực và định tuyến}{Gateway, Lambda proxy và metadata}
+\component{cache}{13.4}{7.5}{4.5}{teal}{memory}{Model cache}{Đã có model phù hợp trong process?}
+\component{s3}{13.4}{4.3}{4.5}{amber}{database}{Tải model từ S3}{Giải nén an toàn và nạp predictor}
+\component{predict}{8}{1.5}{4.5}{teal}{brain}{Chạy suy luận}{Kiểm tra feature; model.predict}
+\component{result}{2.6}{1.5}{4.5}{blue}{check-circle}{Kết quả cho ứng dụng}{Nhãn rời bỏ hoặc giá trị dự đoán}
+\draw[flow] (req)--(auth);\draw[flow] (auth)--(cache);
+\draw[flow] (cache)--node[right,note]{Chưa có}(s3);
+\draw[flow] (s3.south)--(13.4,1.5)--(predict.east);
+\draw[flow,draw=teal] (cache.south west)--(8,4.3)--(predict.north);
+\node[note,fill=white,inner sep=4pt,text=teal] at (8.4,4.6) {Đã có: tái sử dụng model};
+\draw[flow] (predict)--(result);
+\node[note,text width=6cm,align=left] at (3.3,4.3) {Endpoint tồn tại độc lập với worker training. Máy train có thể về 0 trong khi model vẫn tiếp tục phục vụ yêu cầu dự đoán.};
+\end{tikzpicture}
+\end{document}

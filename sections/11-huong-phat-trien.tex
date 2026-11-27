@@ -1,0 +1,17 @@
+\section{Hướng phát triển và kết luận}\label{sec:future}
+\subsection{Hướng phát triển}
+\begin{table}[htbp]\centering\caption{Các hướng phát triển chính}\label{tab:future}
+\small\begin{tabularx}{\textwidth}{P{3.6cm} L}
+\toprule Hướng & Nội dung \\\midrule
+Thêm loại bài toán & Phát hiện đối tượng, phân đoạn từng đối tượng, phân loại văn bản và dự báo chuỗi thời gian; dùng máy GPU cho mô hình lớn. \\
+Chất lượng mô hình & Mô hình cơ sở để so sánh, kiểm định chéo, giải thích mức ảnh hưởng của từng cột (SHAP), xác suất dự đoán cho dữ liệu bảng. \\
+Quản trị vòng đời & Quản lý phiên bản mô hình, quay lui khi lỗi, phát hiện dữ liệu thay đổi theo thời gian và huấn luyện lại có phê duyệt. \\
+Phục vụ quy mô lớn & Nhiều máy dự đoán có cân bằng tải, bộ nhớ đệm nhiều mô hình, máy Spot giá rẻ cho huấn luyện. \\
+Tổ chức và tích hợp & Không gian làm việc nhóm, phân quyền theo vai trò, hạn mức theo người dùng, kết nối trực tiếp cơ sở dữ liệu. \\
+\bottomrule\end{tabularx}\end{table}
+Bảng~\ref{tab:future} liệt kê năm hướng phát triển. Nhờ hạ tầng được mô tả bằng mã và mỗi bài toán là một chiến lược riêng, các mở rộng này có thể làm từng phần mà không phải viết lại hệ thống. Việc bổ sung hai bài toán ảnh trong quá trình làm đồ án là minh chứng cho điều đó.
+
+\subsection{Kết luận}
+Đồ án đã xây dựng Stratus, một nền tảng đưa người dùng từ tệp dữ liệu đến một dịch vụ dự đoán dùng được, trong một giao diện tiếng Việt. Hệ thống giải quyết hai thách thức nêu ở Chương 1. Với \textbf{thách thức tiếp cận}, AutoML tự chọn thuật toán và huấn luyện, giao diện hướng dẫn từng bước và giải thích kết quả. Với \textbf{thách thức bảo trì}, hạ tầng đám mây tự xếp hàng công việc, tự co giãn máy chủ, dùng chung một môi trường chạy và bảo vệ kết quả khi có sự cố.
+
+Về điện toán đám mây, hệ thống kết hợp Cloudflare để phát giao diện và hơn mười dịch vụ AWS cho đăng nhập, lưu trữ, hàng đợi, tính toán, giám sát và phân quyền. Kết quả kiểm thử trên AWS production và ước tính chi phí cho thấy kiến trúc vừa hoạt động đúng, vừa tiết kiệm. Đây là cơ sở để tiếp tục phát triển Stratus thành một nền tảng AutoML đa bài toán.

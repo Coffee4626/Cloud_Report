@@ -1,0 +1,144 @@
+\input{figures/diagrams/style.inc}
+% Sơ đồ kiến trúc tổng thể (bản cập nhật): Cloudflare + AWS ap-southeast-2,
+% huấn luyện qua SQS/EC2 Auto Scaling, dự đoán qua Lambda proxy vào EC2 inference riêng.
+\definecolor{awsorange}{HTML}{ED7100}
+\definecolor{awsgreen}{HTML}{3F8624}
+\definecolor{awsddb}{HTML}{4053D6}
+\definecolor{awspink}{HTML}{E7157B}
+\definecolor{awsred}{HTML}{DD344C}
+\definecolor{awspurple}{HTML}{8C4FFF}
+\definecolor{cfor}{HTML}{F38020}
+\definecolor{train}{HTML}{2563EB}
+\definecolor{pred}{HTML}{E0464A}
+\definecolor{infra}{HTML}{8A96A8}
+\tikzset{
+ tr/.style={-{Latex[length=2.4mm]},draw=train,line width=1.15pt,rounded corners=6pt},
+ pr/.style={-{Latex[length=2.4mm]},draw=pred,line width=1.15pt,rounded corners=6pt},
+ inf/.style={-{Latex[length=2mm]},draw=infra,line width=.85pt,dashed,rounded corners=6pt},
+ zone/.style={draw=#1!55,dashed,line width=.8pt,rounded corners=10pt,fill=#1!4},
+ zlabel/.style={font=\sffamily\bfseries\fontsize{8.5}{10}\selectfont,text=#1,anchor=north west},
+ chip/.style={fill=white,draw=awspurple!40,rounded corners=3pt,font=\ttfamily\bfseries\fontsize{8}{9}\selectfont,text=awspurple!80!black,minimum width=1.35cm,minimum height=.52cm,inner sep=1pt},
+}
+% \svc{id}{x}{y}{màu}{biểu tượng}{tiêu đề}{mô tả}
+\newcommand{\svc}[7]{%
+ \node[fill=#4,rounded corners=5pt,minimum size=1.15cm,text=white,font=\fontsize{17}{17}\selectfont,drop shadow={opacity=.12,shadow xshift=.4mm,shadow yshift=-.4mm}] (#1) at (#2,#3) {#5};
+ \node[below=1.5mm of #1,align=center,text width=3.4cm,font=\sffamily\bfseries\fontsize{9}{10.5}\selectfont,text=ink] (#1-t) {#6};
+ \node[below=.4mm of #1-t,align=center,text width=3.4cm,font=\sffamily\fontsize{7.6}{9.2}\selectfont,text=muted] (#1-d) {#7};}
+\newcommand{\lam}{{\fontspec{Arial}\fontsize{22}{22}\selectfont\bfseries λ}}
+\newcommand{\step}[3]{\node[circle,fill=#2,text=white,inner sep=0pt,minimum size=5.2mm,font=\sffamily\bfseries\fontsize{8}{8}\selectfont,draw=white,line width=.8pt] at (#1) {#3};}
+\begin{tikzpicture}
+\path[use as bounding box] (-.2,-.1) rectangle (25.6,16.9);
+
+% ---------- vùng ----------
+\draw[zone=ink,fill=paper!60] (3.3,.15) rectangle (25.4,16.1);
+\node[fill=white,draw=ink!40,rounded corners=4pt,font=\sffamily\bfseries\fontsize{9}{10}\selectfont,text=ink,inner xsep=7pt,inner ysep=4pt,anchor=west] at (3.7,16.1) {\faAws\enspace AWS Cloud · ap-southeast-2 (Sydney)};
+\draw[zone=awspurple] (15.0,1.95) rectangle (22.0,13.0);
+\node[zlabel=awspurple] at (15.15,12.95) {VPC · không mở cổng nào ra Internet};
+\draw[zone=awsorange,fill=awsorange!6] (15.35,8.35) rectangle (21.65,12.35);
+\draw[zone=awsgreen] (7.2,4.75) rectangle (14.4,7.85);
+\node[zlabel=awsgreen] at (7.35,7.8) {Lớp dữ liệu};
+\draw[zone=amber,fill=amber!7] (3.7,.45) rectangle (25.0,1.75);
+\node[zlabel=amber,anchor=west] at (3.95,1.1) {Vận hành};
+
+% ---------- tác nhân ngoài ----------
+\node[text=ink,font=\fontsize{30}{30}\selectfont] (user) at (1.35,10.15) {\faUser};
+\node[below=.5mm of user,font=\sffamily\bfseries\fontsize{9}{10}\selectfont,text=ink] (user-t) {Người dùng};
+\node[below=0mm of user-t,font=\sffamily\fontsize{7.6}{9}\selectfont,text=muted,align=center] {trình duyệt web};
+\node[text=ink,font=\fontsize{28}{28}\selectfont] (client) at (1.35,3.6) {\faLaptopCode};
+\node[below=.5mm of client,font=\sffamily\bfseries\fontsize{9}{10}\selectfont,text=ink] (client-t) {Ứng dụng khách};
+\node[below=0mm of client-t,font=\sffamily\fontsize{7.6}{9}\selectfont,text=muted,align=center] {CRM, phần mềm\\nghiệp vụ};
+\svc{cf}{1.35}{14.35}{cfor}{\faCloudflare}{Cloudflare}{phát giao diện React}
+
+% ---------- API Gateway ----------
+\fill[awspurple,rounded corners=8pt,drop shadow={opacity=.15}] (4.3,2.55) rectangle (5.95,12.55);
+\node[text=white,font=\fontsize{15}{15}\selectfont] at (5.125,12.15) {\faNetworkWired};
+\node[text=white,align=center,font=\sffamily\bfseries\fontsize{8.5}{9.5}\selectfont] at (5.125,11.45) {API\\Gateway};
+\node[chip] (r-up)  at (5.125,10.55) {/uploads};
+\node[chip] (r-job) at (5.125,9.75) {/jobs};
+\node[chip] (r-dep) at (5.125,8.95) {/deploy};
+\node[chip] (r-pre) at (5.125,3.6) {/predict};
+
+% ---------- dịch vụ ----------
+\svc{cog}{5.125}{14.95}{awsred}{\faUserShield}{Amazon Cognito}{đăng nhập · chỉ người được mời}
+\svc{ctl}{8.9}{9.75}{awsorange}{\lam}{Lambda điều khiển}{điều phối mọi yêu cầu}
+\svc{sqs}{12.7}{9.75}{awspink}{\faStream}{Amazon SQS}{hàng đợi thí nghiệm}
+\svc{dlq}{12.7}{14.0}{awspink!70}{\faExclamationTriangle}{SQS DLQ + Lambda}{job lỗi 3 lần $\rightarrow$ báo FAILED}
+\svc{s3}{9.15}{6.55}{awsgreen}{\faArchive}{Amazon S3}{datasets/ · models/}
+\svc{ddb}{12.55}{6.55}{awsddb}{\faDatabase}{DynamoDB}{dataset · job · deployment}
+\svc{prx}{8.9}{3.6}{awsorange}{\lam}{Lambda dự đoán}{proxy gắn vào VPC}
+\svc{ecr}{23.6}{10.35}{awsorange!85!black}{\faDocker}{Amazon ECR}{một image AutoGluon cho mọi máy}
+
+% Nhóm worker huấn luyện
+\foreach \x/\op in {15.95/1,17.0/1,18.05/.35}{
+ \node[fill=awsorange,opacity=\op,text opacity=1,text=white,rounded corners=4pt,minimum size=.85cm,font=\sffamily\bfseries\fontsize{7.5}{8}\selectfont] at (\x,11.25) {EC2};}
+\node[anchor=west,align=left,font=\sffamily\fontsize{7.6}{9.4}\selectfont,text=muted] at (18.6,11.25) {\textcolor{ink}{\textbf{EC2 Auto Scaling}}\\0 $\rightarrow$ N worker\\theo hàng đợi SQS};
+\node[draw=pred!60,fill=white,rounded corners=4pt,font=\ttfamily\fontsize{7.6}{9}\selectfont,text=pred!85!black,minimum width=5.4cm,minimum height=.62cm] (fit) at (18.5,9.35) {AutoGluon · LightGBM  fit()};
+\coordinate (asg-w) at (15.35,10.3);
+\coordinate (asg-e) at (21.65,10.35);
+
+% Máy suy luận riêng
+\node[fill=awsorange,rounded corners=5pt,minimum size=1.15cm,text=white,font=\fontsize{17}{17}\selectfont,drop shadow={opacity=.12}] (inf) at (18.5,4.45) {\faServer};
+\node[below=1.5mm of inf,align=center,text width=4.6cm,font=\sffamily\bfseries\fontsize{9}{10.5}\selectfont,text=ink] (inf-t) {EC2 Inference (private)};
+\node[below=.4mm of inf-t,align=center,text width=4.6cm,font=\sffamily\fontsize{7.6}{9.2}\selectfont,text=muted] {luôn bật · giữ model trong bộ nhớ đệm\\chỉ nhận kết nối từ Lambda dự đoán};
+
+% ---------- luồng huấn luyện & triển khai (xanh) ----------
+\draw[tr] (1.95,10.95) -- (3.0,10.95) |- (cog.west) node[pos=.3,coordinate](k1){};
+\step{k1}{train}{1}
+\draw[tr] (2.25,10.55) -- (r-up.west) node[midway,coordinate](k2){};
+\step{k2}{train}{2}
+\draw[tr] (2.25,9.75) -- (r-job.west) node[midway,coordinate](k3){};
+\step{k3}{train}{3}
+\draw[tr] (2.25,8.95) -- (r-dep.west) node[midway,coordinate](k7){};
+\step{k7}{train}{7}
+\draw[tr] (r-up.east) -- (6.75,10.55) -- (6.75,9.95) -- ($(ctl.west)+(0,.2)$);
+\draw[tr] (r-job.east) -- (ctl.west);
+\draw[tr] (r-dep.east) -- (6.75,8.95) -- (6.75,9.55) -- ($(ctl.west)+(0,-.2)$);
+% trình duyệt gửi CSV thẳng lên S3 bằng link ký sẵn
+\draw[tr,dashed] (1.35,8.4) -- (1.35,6.55) -- (s3.west); \coordinate (k2b) at (6.6,6.55);
+\node[fill=white,rounded corners=2pt,font=\sffamily\fontsize{7.2}{8}\selectfont,text=train,inner sep=2pt] at (2.75,6.85) {CSV gửi thẳng vào S3};
+\step{k2b}{train}{2}
+\draw[tr] (ctl-d.south) -- (8.9,7.85);
+\draw[tr] (ctl.east) -- (sqs.west) node[midway,coordinate](k4){};
+\step{k4}{train}{4}
+\draw[tr] (sqs.east) -- (asg-w|-sqs.east) node[midway,coordinate](k5){};
+\step{k5}{train}{5}
+\draw[tr,{Latex[length=2.4mm]}-{Latex[length=2.4mm]}] (16.3,8.35) -- (16.3,7.1) -- (14.4,7.1) node[pos=.35,coordinate](k6){};
+\step{k6}{train}{6}
+% DLQ
+\draw[inf] (sqs.north) -- (dlq-d.south);
+
+% ---------- luồng dự đoán (đỏ) ----------
+\draw[pr] (client.east)++(.25,0) -- (r-pre.west) node[midway,coordinate](ka){};
+\step{ka}{pred}{A}
+\draw[pr] (r-pre.east) -- (prx.west) node[midway,coordinate](kb){};
+\step{kb}{pred}{B}
+\draw[pr] ($(prx.east)+(0,0)$) -- (16.6,3.6) |- (inf.west) node[pos=.25,coordinate](kc){};
+\step{kc}{pred}{C}
+\draw[pr] (inf.north) -- (18.5,5.45) -- (14.4,5.45) node[pos=.6,coordinate](kd){};
+\step{kd}{pred}{D}
+
+% ---------- hạ tầng ----------
+\draw[inf] (ecr.west) -- (asg-e|-ecr.west);
+\draw[inf] (ecr-d.south) -- (23.6,4.45) -- (inf.east);
+\node[fill=paper,font=\sffamily\fontsize{7.2}{8.5}\selectfont,text=muted,align=center,inner sep=2pt] at (23.6,6.3) {cùng phiên bản\\runtime};
+\draw[inf] (cf.south) -- (cf.south|-user.north) node[midway,right,font=\sffamily\fontsize{7.2}{8}\selectfont,text=muted]{tải giao diện};
+
+% ---------- vận hành ----------
+\foreach \x/\ico/\t/\d in {
+  6.2/chart-line/CloudWatch/log · alarm hàng đợi,
+  11.0/key/IAM/quyền theo vai trò,
+  15.8/file-code/CloudFormation/hạ tầng dạng mã,
+  20.6/dollar-sign/AWS Budgets/cảnh báo chi phí}{
+ \node[fill=amber,text=white,rounded corners=3pt,minimum size=.72cm,font=\fontsize{11}{11}\selectfont] at (\x,1.1) {\faIcon{\ico}};
+ \node[anchor=west,align=left,font=\sffamily\fontsize{7.4}{9}\selectfont,text=muted] at (\x+.5,1.1) {\textcolor{ink}{\textbf{\t}}\\\d};}
+
+% ---------- chú giải ----------
+\begin{scope}[shift={(15.6,15.35)}]
+\node[anchor=west,font=\sffamily\bfseries\fontsize{8}{9}\selectfont,text=ink] at (0,.35) {Chú giải};
+\draw[tr] (0,-.25) -- (1,-.25); \node[anchor=west,font=\sffamily\fontsize{7.8}{9}\selectfont,text=ink] at (1.15,-.25) {Huấn luyện \& triển khai (1–7)};
+\draw[pr] (5.1,-.25) -- (6.1,-.25); \node[anchor=west,font=\sffamily\fontsize{7.8}{9}\selectfont,text=ink] at (6.25,-.25) {Dự đoán (A–D)};
+\draw[inf] (0,-.85) -- (1,-.85); \node[anchor=west,font=\sffamily\fontsize{7.8}{9}\selectfont,text=ink] at (1.15,-.85) {Hạ tầng hỗ trợ};
+\draw[tr,dashed] (5.1,-.85) -- (6.1,-.85); \node[anchor=west,font=\sffamily\fontsize{7.8}{9}\selectfont,text=ink] at (6.25,-.85) {Tải tệp trực tiếp};
+\end{scope}
+\end{tikzpicture}
+\end{document}

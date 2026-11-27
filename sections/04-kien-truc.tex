@@ -1,59 +1,55 @@
-\section{Kiến trúc hệ thống}
+\section{Kiến trúc tổng thể}
+\subsection{Bức tranh tổng thể}
+Stratus dùng hai nền tảng. \textbf{Cloudflare} phát giao diện web tới trình duyệt. \textbf{AWS} (region Sydney) lo phần còn lại: đăng nhập, lưu dữ liệu, huấn luyện và trả dự đoán. Hình~\ref{fig:architecture} thể hiện hai luồng chính: đường xanh là việc người dùng làm trên web (huấn luyện và triển khai), đường đỏ là việc ứng dụng khách làm khi cần dự đoán.
 
-Stratus tách thành ba luồng độc lập: \textbf{quản trị} (giao diện $\rightarrow$ API), \textbf{huấn luyện} (hàng đợi $\rightarrow$ worker) và \textbf{suy luận} (ứng dụng khách $\rightarrow$ dịch vụ dự đoán), dùng chung một lớp lưu trữ. Huấn luyện tốn vài phút nên không bao giờ chạy trong request HTTP.
-
-\begin{figure}[H]
+\begin{figure}[tbp]
 \centering
-\includegraphics[width=\textwidth]{figures/architecture.png}
-\caption{Kiến trúc logic của Stratus}
+\includegraphics[width=\textwidth]{figures/diagrams/04-architecture.pdf}
+\caption{Kiến trúc tổng thể của Stratus trên Cloudflare và AWS.}
 \label{fig:architecture}
 \end{figure}
 
-API controller cũng ghi metadata và cấp URL ký tạm; trình duyệt tải CSV thẳng vào lưu trữ đối tượng bằng URL đó (hai mũi tên này lược bớt trong Hình~\ref{fig:architecture} cho gọn).
+Sơ đồ đọc từ trái sang phải. Bên trái là hai tác nhân bên ngoài: người dùng làm việc qua trình duyệt và ứng dụng khách (ví dụ CRM) gọi API dự đoán. Ở giữa là \textbf{API Gateway}, cửa vào duy nhất của mọi yêu cầu, với bốn route chính: \code{/uploads}, \code{/jobs}, \code{/deploy} và \code{/predict}. Phía sau là các dịch vụ xử lý: Lambda điều khiển cho việc ngắn, SQS cho việc chờ, và nhóm máy EC2 cho việc nặng.
 
-\subsection{Thành phần}
+Khung tím là \textbf{mạng riêng (VPC)}, chứa cả máy huấn luyện lẫn máy dự đoán. Không máy nào trong đó mở cổng ra Internet. Khung xanh lá là \textbf{lớp dữ liệu}, nơi mọi thành phần cùng đọc và ghi: S3 giữ tệp, DynamoDB giữ trạng thái. Bên phải, Amazon ECR cung cấp cùng một môi trường chạy cho mọi máy. Dải vàng phía dưới là các dịch vụ vận hành chạy nền: giám sát, phân quyền, dựng hạ tầng và cảnh báo chi phí.
 
-\begin{table}[H]
-\centering
-\caption{Các thành phần chính và mã nguồn tương ứng}
-\small
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}p{4.3cm} L}
-\toprule
-\textbf{Thành phần} & \textbf{Mã nguồn} & \textbf{Trách nhiệm} \\
+Bảng~\ref{tab:arch-steps} đi qua từng con số trên sơ đồ theo đúng thứ tự xảy ra.
+
+\begin{table}[htbp]\centering\caption{Đọc sơ đồ kiến trúc theo từng bước}\label{tab:arch-steps}
+\small\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}p{.8cm} L P{3.7cm}}
+\toprule Bước & Mô tả & Dịch vụ \\\midrule
+1 & Người dùng đăng nhập bằng tài khoản được mời. & Cognito \\
+2 & Hệ thống cấp đường dẫn tải lên dùng một lần; tệp CSV đi thẳng vào kho lưu trữ~\cite{s3presign}. & API Gateway, Lambda, S3 \\
+3 & Người dùng chọn cột cần dự đoán, bấm chạy; thí nghiệm được ghi lại. & Lambda, DynamoDB \\
+4 & Thí nghiệm vào hàng đợi (queue); giao diện trả lời ngay. & SQS \\
+5 & Thấy có việc, hệ thống tự bật máy huấn luyện. & CloudWatch, Auto Scaling \\
+6 & Máy học mô hình bằng AutoGluon, lưu mô hình và kết quả; hết việc tự tắt. & EC2, S3, DynamoDB \\
+7 & Người dùng bấm \emph{Triển khai} (deploy): nhận địa chỉ dự đoán (endpoint) và khóa API. & Lambda, DynamoDB \\
 \midrule
-Frontend SPA & \code{frontend/src} & Landing, danh mục bài toán, wizard tạo thí nghiệm, registry mô hình, playground, sơ đồ pipeline; gọi API qua \code{api.ts}, đọc cấu hình từ \code{config.js} \\
-API controller & \code{app/controller.py}, \code{app/http.py} & Route upload/dataset/job/deployment, validate body, lấy owner từ token, map mã lỗi, CORS \\
-Dịch vụ dữ liệu & \code{app/datasets.py} & Ticket upload, profile CSV, snapshot bất biến, tiền xử lý tất định \\
-Dịch vụ job & \code{app/services.py} & Tạo/hủy/thử lại job, triển khai, xoay và thu hồi khóa \\
-Training worker & \code{app/worker.py}, \code{app/tasks/} & Poll hàng đợi, claim job có điều kiện, heartbeat lease, huấn luyện, đánh giá, đóng gói model \\
-Dịch vụ suy luận & \code{app/predict.py} & Kiểm tra khóa (so sánh hằng thời gian), tải và cache model, kiểm tra feature, trả dự đoán \\
-Xử lý DLQ & \code{app/dlq.py} & Chuyển job hết lượt thử sang FAILED khi không còn lease hoạt động \\
-Adapter hạ tầng & \code{app/\allowbreak infrastructure/\allowbreak aws.py}, \code{app/runtime.py} & Repository, artifact store, job queue; composition root nối service với hạ tầng \\
-\bottomrule
-\end{tabularx}
-\end{table}
+A, B & Ứng dụng khách gửi dữ liệu mới kèm khóa; API Gateway chuyển cho Lambda dự đoán. & API Gateway, Lambda \\
+C & Lambda chuyển tiếp vào máy dự đoán trong mạng riêng, không mở ra Internet. & VPC, EC2 \\
+D & Máy dự đoán kiểm tra khóa, lấy mô hình (giữ sẵn trong bộ nhớ đệm, cache) và trả kết quả. & EC2, DynamoDB, S3 \\
+\bottomrule\end{tabularx}\end{table}
 
-\subsection{Luồng huấn luyện}
-
-\begin{enumerate}
-  \item API xác minh dataset, loại bài toán và cột mục tiêu, lưu job trạng thái QUEUED rồi gửi job ID vào hàng đợi.
-  \item Worker nhận message, claim job bằng cập nhật có điều kiện (QUEUED hoặc lease đã hết hạn) và bật bảo vệ khỏi scale-in.
-  \item Cứ 30 giây worker gia hạn lease và thời gian ẩn message; nhiều worker có thể huấn luyện song song, mỗi worker một job.
-  \item Worker giữ riêng khoảng 20\% dữ liệu làm tập kiểm tra (seed 42, phân tầng với phân loại), huấn luyện trên phần còn lại, ghi leaderboard, đường cong học và chỉ số.
-  \item Model được nén ZIP, lưu theo khóa \code{models/\allowbreak<job\_id>/\allowbreak<attempt\_owner>.zip}; job chỉ chuyển COMPLETED khi lease owner còn khớp.
-  \item Job crash nhiều lần rơi vào DLQ và được đánh dấu FAILED.
+\subsection{Bốn ý tưởng thiết kế chính}
+\begin{reportbox}{Vừa dễ dùng vừa tiết kiệm}
+\begin{enumerate}[leftmargin=1.2em]
+\item \textbf{Việc nhanh làm ngay, việc nặng xếp hàng.} Lambda xử lý ngay các yêu cầu ngắn; huấn luyện mất nhiều phút nên được đưa vào hàng đợi.
+\item \textbf{Máy huấn luyện tắt được, máy dự đoán luôn sẵn sàng.} Không có thí nghiệm thì số máy huấn luyện về 0, mô hình đã triển khai vẫn trả lời bình thường.
+\item \textbf{Một môi trường chạy dùng chung.} Mọi máy dùng cùng một Docker image, nên mô hình được học và dùng trên cùng phiên bản thư viện.
+\item \textbf{Mỗi loại dữ liệu ở đúng chỗ.} Tệp lớn (CSV, mô hình) ở S3; thông tin ngắn (trạng thái, chủ sở hữu, kết quả) ở DynamoDB.
 \end{enumerate}
+\end{reportbox}
+Bốn ý tưởng này lặp lại ở mọi phần sau của báo cáo: chúng quyết định chọn dịch vụ nào (Chương~\ref{sec:cloud}), cách tổ chức mã nguồn và cách hệ thống tiết kiệm chi phí.
 
-\subsection{Luồng suy luận}
-
-Ứng dụng khách gửi \code{POST /predict/\{id\}} kèm \code{X-Api-Key}. Dịch vụ suy luận so băm SHA-256 của khóa với bản lưu, kiểm tra trạng thái deployment và phiên bản runtime, tải model ZIP (kiểm tra path traversal, symlink, giới hạn giải nén), cache trên instance đang ấm rồi trả dự đoán cho tối đa 100 dòng.
-
-\subsection{Nguyên tắc thiết kế}
-
-\begin{itemize}
-  \item \textbf{Một image, nhiều vai trò:} API, worker, suy luận và xử lý DLQ chạy cùng một Docker image, chỉ khác lệnh khởi động; model và runtime phải cùng digest.
-  \item \textbf{Controller nhẹ:} controller không import AutoGluon/pandas; chỉ worker và dịch vụ suy luận nạp thư viện ML.
-  \item \textbf{Frontend không giữ khóa hạ tầng:} không gọi trực tiếp cơ sở dữ liệu hay hàng đợi; khóa deployment chỉ nằm trong bộ nhớ React.
-  \item \textbf{Metadata một bảng:} job, dataset, deployment chung một bảng với tiền tố khóa; chỉ mục phụ \code{by-owner} cho phép liệt kê theo người dùng bằng Query, không Scan.
-  \item \textbf{Chạy local được:} Docker Compose dựng frontend (cổng 3000), API (8000), worker và LocalStack (4566) giả lập lưu trữ, hàng đợi, CSDL; model vẫn được huấn luyện thật.
-\end{itemize}
+\subsection{Xử lý sự cố}
+Trong hệ thống phân tán, máy có thể bị tắt giữa chừng và hàng đợi có thể giao một việc hai lần~\cite{sqs}. Stratus chuẩn bị sẵn cách xử lý:
+\begin{table}[htbp]\centering\caption{Tình huống sự cố và cách hệ thống phản ứng}
+\small\begin{tabularx}{\textwidth}{P{4.4cm} L}
+\toprule Tình huống & Hệ thống làm gì \\\midrule
+Một việc bị giao cho hai máy & Máy nhận trước giữ ``phiếu nhận việc'' có thời hạn (lease); chỉ máy giữ phiếu hợp lệ được ghi kết quả. \\
+Máy bị tắt giữa chừng & Phiếu không được gia hạn sẽ hết hạn, máy khác nhận lại việc. \\
+Thí nghiệm lỗi lặp lại & Sau 3 lần, việc chuyển vào hàng đợi lỗi (dead-letter queue, DLQ) và được đánh dấu \emph{Thất bại} kèm nguyên nhân. \\
+Hệ thống muốn tắt máy đang học & Máy đang học tự bật chế độ ``không được tắt'' (scale-in protection) cho đến khi xong~\cite{asg}. \\
+\bottomrule\end{tabularx}\end{table}
+Mỗi bản dữ liệu tải lên được chốt thành bản sao cố định (snapshot); mỗi lần làm sạch tạo bản mới. Nhờ đó, mỗi mô hình luôn truy được về đúng dữ liệu đã dùng.

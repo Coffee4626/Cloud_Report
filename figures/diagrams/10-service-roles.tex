@@ -1,0 +1,32 @@
+\input{figures/diagrams/style.inc}
+% Vai trò từng dịch vụ: tên, loại dịch vụ, chức năng
+\newcommand{\role}[7]{% x y màu icon tên ví-von vai-trò
+ \node[card,minimum width=3.32cm,minimum height=1.75cm] (c) at (#1,#2) {};
+ \fill[#3,rounded corners=4pt] ($(c.north west)+(.18,-.2)$) rectangle ++(.62,-.62);
+ \node[text=white,font=\fontsize{11}{11}\selectfont] at ($(c.north west)+(.49,-.51)$) {\faIcon{#4}};
+ \node[anchor=north west,font=\sffamily\bfseries\fontsize{8.6}{10}\selectfont,text=ink] at ($(c.north west)+(.9,-.2)$) {#5};
+ \node[anchor=north west,font=\sffamily\fontsize{7.4}{9}\selectfont,text=#3!85!black] at ($(c.north west)+(.9,-.56)$) {#6};
+ \node[anchor=north west,font=\sffamily\fontsize{7.3}{9}\selectfont,text=muted] at ($(c.north west)+(.18,-1.05)$) {#7};}
+\begin{tikzpicture}
+\path[use as bounding box] (-.1,-.1) rectangle (16.1,8.5);
+\foreach \y/\col/\t in {7.35/blue/{Tương tác\\người dùng},5.25/amber/{Xử lý\\tính toán},3.15/teal/{Lưu trữ\\dữ liệu},1.05/violet/{Giám sát\\và vận hành}}{
+ \fill[\col!6,rounded corners=8pt] (0,\y-1.0) rectangle (16,\y+1.0);
+ \fill[\col,rounded corners=8pt] (0,\y-1.0) rectangle (2.1,\y+1.0);
+ \fill[\col] (1.8,\y-1.0) rectangle (2.1,\y+1.0);
+ \node[text=white,align=center,font=\sffamily\bfseries\fontsize{9}{11}\selectfont] at (1.05,\y) {\t};}
+\role{3.97}{7.35}{amber}{cloudflare}{Cloudflare}{phân phối web}{phát giao diện web}
+\role{7.37}{7.35}{coral}{user-shield}{Cognito}{quản lý danh tính}{đăng nhập, cấp quyền}
+\role{10.77}{7.35}{violet}{network-wired}{API Gateway}{cổng API}{nhận, kiểm tra yêu cầu}
+\role{3.97}{5.25}{amber}{bolt}{Lambda}{serverless}{xử lý yêu cầu ngắn}
+\role{7.37}{5.25}{coral}{stream}{SQS}{hàng đợi}{xếp hàng thí nghiệm}
+\role{10.77}{5.25}{amber}{users-cog}{Auto Scaling}{tự động co giãn}{bật/tắt máy theo tải}
+\role{14.17}{5.25}{amber}{server}{EC2}{máy chủ ảo}{huấn luyện, dự đoán}
+\role{3.97}{3.15}{teal}{archive}{S3}{lưu trữ đối tượng}{lưu CSV và mô hình}
+\role{7.37}{3.15}{blue}{database}{DynamoDB}{CSDL NoSQL}{trạng thái, quyền sở hữu}
+\role{10.77}{3.15}{blue}{docker}{ECR}{kho container}{môi trường chạy chung}
+\role{3.97}{1.05}{violet}{chart-line}{CloudWatch}{giám sát}{log và cảnh báo}
+\role{7.37}{1.05}{coral}{key}{IAM}{phân quyền}{quyền tối thiểu}
+\role{10.77}{1.05}{violet}{file-code}{CloudFormation}{hạ tầng dạng mã}{dựng hạ tầng tự động}
+\role{14.17}{1.05}{teal}{dollar-sign}{Budgets}{quản lý chi phí}{cảnh báo ngân sách}
+\end{tikzpicture}
+\end{document}

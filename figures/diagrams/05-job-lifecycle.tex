@@ -1,0 +1,14 @@
+\input{figures/diagrams/style.inc}
+\begin{tikzpicture}
+\path[use as bounding box] (0,-.6) rectangle (16,6.8);
+\node[heading] at (.2,6.3) {Một tác vụ được theo dõi đến khi kết thúc};
+\component{q}{2.6}{4.2}{4.4}{blue}{clock}{QUEUED}{Đợi worker xử lý}
+\component{t}{8}{4.2}{4.4}{amber}{cogs}{TRAINING}{Worker học mô hình; heartbeat gia hạn lease}
+\component{c}{13.4}{4.2}{4.4}{teal}{check-circle}{COMPLETED}{Đã lưu model và metrics}
+\component{x}{2.6}{1.5}{4.4}{muted}{ban}{CANCELLED}{Hủy trước khi worker nhận}
+\component{f}{8}{1.5}{4.4}{coral}{exclamation-circle}{FAILED}{Lưu nguyên nhân để thử lại}
+\draw[flow] (q)--node[above,note]{claim}(t);\draw[flow] (t)--node[above,note]{finish}(c);
+\draw[flow] (q)--(x);\draw[flow] (t)--(f);
+\node[note,text width=4.3cm,align=left] at (13.4,1.6) {Retry tạo thí nghiệm mới.\\Lease owner bảo vệ kết quả khi message được giao lại.};
+\end{tikzpicture}
+\end{document}

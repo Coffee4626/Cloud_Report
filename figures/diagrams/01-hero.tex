@@ -1,0 +1,19 @@
+\input{figures/diagrams/style.inc}
+\begin{tikzpicture}
+\path[use as bounding box] (0,0) rectangle (16,6.1);
+\fill[ink,rounded corners=13pt] (0,0) rectangle (16,6.1);
+\foreach \x in {0.5,1,...,15.5}\foreach \y in {.5,1,...,5.5}\fill[white,opacity=.06] (\x,\y) circle(.018);
+\fill[blue,opacity=.12] (8,3.1) ellipse(4.5 and 2.65);
+\fill[teal,opacity=.10] (8,3.1) ellipse(3.5 and 2.1);
+\draw[white,opacity=.16,line width=.6pt] (3,3.1)--(13,3.1);
+\foreach \x/\col/\ico/\title/\sub in {2.7/blue/file-csv/DỮ LIỆU/CSV và mục tiêu,8/teal/brain/AUTOML/Chuẩn bị và học mô hình,13.3/violet/code/DỰ ĐOÁN/API cho ứng dụng}{
+\fill[\col!30!ink,rounded corners=8pt] (\x-1.85,1.9) rectangle (\x+1.85,4.6);
+\draw[\col!70,line width=.7pt,rounded corners=8pt] (\x-1.85,1.9) rectangle (\x+1.85,4.6);
+\node[text=\col!50!white,font=\fontsize{32}{34}\selectfont] at (\x,3.75) {\faIcon{\ico}};
+\node[text=white,font=\bfseries\fontsize{12}{15}\selectfont] at (\x,2.9) {\title};
+\node[text=white!70,font=\fontsize{8.5}{11}\selectfont] at (\x,2.4) {\sub};}
+\draw[-{Latex[length=3mm]},draw=blue!60!white,line width=1.3pt] (4.7,3.2)--(5.9,3.2);
+\draw[-{Latex[length=3mm]},draw=teal!60!white,line width=1.3pt] (10,3.2)--(11.2,3.2);
+\node[text=white!60,font=\fontsize{9}{11}\selectfont] at (8,.8) {MỘT KHÔNG GIAN KẾT NỐI TOÀN BỘ VÒNG ĐỜI MÔ HÌNH};
+\end{tikzpicture}
+\end{document}

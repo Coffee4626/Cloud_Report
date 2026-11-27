@@ -1,0 +1,37 @@
+\section{Học máy trong Stratus}
+\subsection{Các bài toán trong Stratus}
+Stratus hỗ trợ trọn vòng đời (huấn luyện, đánh giá, triển khai, dự đoán) cho các bài toán thuộc hai nhóm dữ liệu: dữ liệu bảng và ảnh. Bảng~\ref{tab:tasks} liệt kê dữ liệu đầu vào, mô hình và chỉ số đánh giá của từng bài toán.
+
+\begin{longtable}{P{3.3cm} P{4.4cm} P{3.4cm} P{3.0cm}}
+\caption{Các bài toán được Stratus hỗ trợ}\label{tab:tasks}\\
+\toprule Bài toán & Dữ liệu đầu vào & Mô hình & Chỉ số đánh giá \\\midrule\endfirsthead
+\toprule Bài toán & Dữ liệu đầu vào & Mô hình & Chỉ số đánh giá \\\midrule\endhead
+Phân loại nhị phân & CSV + cột nhãn có hai giá trị (ví dụ có/không) & LightGBM (AutoGluon) & Accuracy, F1 có trọng số \\
+Phân loại đa lớp & CSV + cột nhãn có từ ba giá trị trở lên & LightGBM (AutoGluon) & Accuracy, balanced accuracy \\
+Hồi quy & CSV + cột số cần dự đoán (giá, doanh thu\ldots) & LightGBM (AutoGluon) & MAE, RMSE, R² \\
+Tự nhận dạng bài toán bảng & CSV + cột mục tiêu; hệ thống tự chọn phân loại hay hồi quy & LightGBM (AutoGluon) & Theo loại được nhận dạng \\
+Phân loại ảnh & ZIP gồm \code{train/} và \code{val/}, mỗi lớp một thư mục & MobileNet V3 Small, ResNet-18 & Accuracy, macro F1 \\
+Phân đoạn ngữ nghĩa & ZIP gồm ảnh, mặt nạ PNG và \code{classes.json} & U-Net Small, DeepLabV3 MobileNet & Mean IoU, Dice \\
+\bottomrule\end{longtable}
+
+Các bài toán dữ liệu bảng được ưu tiên vì đây là dạng dữ liệu phổ biến nhất trong doanh nghiệp (xuất từ CRM, Excel, phần mềm kế toán). Hai bài toán ảnh dùng PyTorch và chạy trên CPU, nên không cần máy GPU đắt tiền. Mọi bài toán dùng chung cơ chế hàng đợi, triển khai và dự đoán; mỗi bài toán chỉ khác ở phần huấn luyện. Nhờ vậy, các bài toán mới như phát hiện đối tượng hay phân loại văn bản có thể được bổ sung mà không phải sửa phần còn lại (Chương~\ref{sec:future}).
+
+\subsection{Dữ liệu bảng: AutoGluon và LightGBM}
+\textbf{Làm sạch.} Khi tải lên, hệ thống lập hồ sơ dữ liệu (data profile: số dòng, kiểu cột, giá trị thiếu, dòng trùng). Người dùng có thể bỏ cột, bỏ dòng trùng và bỏ dòng thiếu nhãn. Hệ thống cố ý không tự điền giá trị trung bình trước khi chia tập, vì làm vậy sẽ để lộ thông tin của tập kiểm tra vào quá trình học.
+
+\textbf{Huấn luyện.} LightGBM học bằng cách ghép dần nhiều cây quyết định, mỗi cây sửa sai sót của các cây trước~\cite{lgbpaper}. AutoGluon bọc thuật toán này trong một quy trình tự động: xử lý cột, huấn luyện trong giới hạn thời gian, xếp hạng, lưu và nạp mô hình~\cite{autogluonpaper}. Người dùng chỉ cần chỉ ra cột mục tiêu.
+
+\textbf{Chia tập (train/test split).} Trước khi huấn luyện, hệ thống giữ riêng khoảng 20\% dữ liệu để chấm điểm. Phần này không bao giờ tham gia huấn luyện, nên điểm số phản ánh đúng khả năng của mô hình với dữ liệu mới.
+
+\subsection{Dữ liệu ảnh: học chuyển giao trên CPU}
+Với ảnh, Stratus dùng \textbf{học chuyển giao} (transfer learning): lấy một mạng đã được huấn luyện sẵn trên bộ ảnh lớn (ImageNet hoặc COCO), giữ nguyên phần trích xuất đặc trưng và chỉ học lại phần cuối cho các lớp của người dùng. Cách này cho kết quả tốt với ít ảnh và đủ nhanh để chạy trên CPU. Riêng U-Net Small được học từ đầu vì mạng nhỏ. Người dùng chọn số vòng học (epoch), kích thước lô, tốc độ học và kích thước ảnh; hệ thống tự dừng sớm khi kết quả không còn cải thiện. Khi dự đoán, phân loại ảnh trả về nhãn kèm xác suất từng lớp, còn phân đoạn trả về mặt nạ tô màu chồng lên ảnh gốc và tỷ lệ diện tích mỗi lớp.
+
+\subsection{Đọc kết quả đánh giá}
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/diagrams/09-evaluation.pdf}
+\caption{Ý nghĩa của các nhóm chỉ số đánh giá.}
+\label{fig:evaluation}
+\end{figure}
+
+Hình~\ref{fig:evaluation} trình bày bốn câu hỏi mà các chỉ số trả lời: mô hình đúng bao nhiêu, sai theo kiểu nào, sai lệch lớn tới đâu, và có dùng được với dữ liệu mới hay không. Với \textbf{phân loại}, F1 và ma trận nhầm lẫn (confusion matrix) quan trọng hơn tỷ lệ đúng khi các lớp chênh lệch. Với \textbf{hồi quy}, MAE là sai lệch trung bình theo đúng đơn vị của mục tiêu, dễ diễn giải hơn một điểm số trừu tượng. Với \textbf{phân đoạn}, Mean IoU đo mức trùng khớp giữa vùng mô hình tô và vùng đúng, tính trung bình trên các lớp.

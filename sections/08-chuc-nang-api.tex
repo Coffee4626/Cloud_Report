@@ -1,0 +1,91 @@
+\section{Cài đặt và triển khai}\label{sec:impl}
+\subsection{Tổ chức mã nguồn}
+Mã nguồn nằm trong một repository duy nhất, chia thành năm phần theo trách nhiệm (Bảng~\ref{tab:source}). Phần backend được viết theo kiến trúc phân lớp: logic nghiệp vụ không gọi trực tiếp AWS mà làm việc qua các ``cổng kết nối'' (adapter) cho S3, SQS và DynamoDB. Nhờ vậy, cùng một mã chạy được trên AWS, trên máy cá nhân với LocalStack và trong kiểm thử với dịch vụ giả lập.
+
+\begin{table}[htbp]\centering\caption{Tổ chức mã nguồn}\label{tab:source}
+\small\begin{tabularx}{\textwidth}{P{2.6cm} L}
+\toprule Thư mục & Nội dung \\\midrule
+\code{frontend/} & Giao diện React: danh mục bài toán, trình hướng dẫn, kết quả, Playground; cấu hình Cloudflare. \\
+\code{app/} & Backend: API điều khiển, máy huấn luyện (worker), máy dự đoán, các bài toán học máy, adapter AWS. \\
+\code{infra/} & Hạ tầng dạng mã: mạng VPC, kho ECR, toàn bộ backend AWS. \\
+\code{scripts/} & Script triển khai, ghi cấu hình, chạy thử đầu--cuối. \\
+\code{tests/} & 50 test backend và 17 test giao diện. \\
+\bottomrule\end{tabularx}\end{table}
+
+Mỗi bài toán học máy là một ``chiến lược'' (strategy) riêng với cùng bộ thao tác: kiểm tra dữ liệu, huấn luyện, nạp mô hình và dự đoán. Hai bài toán ảnh được thêm vào sau mà không phải sửa phần hàng đợi, triển khai hay dự đoán, cho thấy thiết kế này dễ mở rộng.
+
+\subsection{Thiết kế API}
+API được thiết kế theo kiểu REST, xoay quanh ba tài nguyên chính: \textbf{dataset} (bộ dữ liệu), \textbf{job} (thí nghiệm huấn luyện) và \textbf{deployment} (bản triển khai). Bảng~\ref{tab:api-main} liệt kê các route chính.
+
+\begin{table}[htbp]\centering\caption{Các route chính của API}\label{tab:api-main}
+\small\begin{tabularx}{\textwidth}{P{1.3cm} P{6.0cm} L}
+\toprule Method & Route & Chức năng \\\midrule
+POST & \code{/uploads} & Tạo dataset, cấp đường dẫn tải tệp thẳng lên S3. \\
+POST & \code{/datasets/\{id\}/complete} & Xác nhận tải xong, chốt bản sao, lập hồ sơ dữ liệu. \\
+POST & \code{/datasets/\{id\}/preprocess} & Làm sạch, tạo phiên bản dữ liệu mới. \\
+POST & \code{/jobs} & Tạo thí nghiệm, đưa vào hàng đợi; trả về ngay (HTTP 202). \\
+GET & \code{/jobs/\{id\}} & Xem trạng thái, chỉ số, đường cong huấn luyện. \\
+POST & \code{/deploy} & Triển khai mô hình, trả địa chỉ dự đoán và khóa API. \\
+POST & \code{/predict/\{id\}} & Gửi dữ liệu mới, nhận kết quả dự đoán. \\
+\bottomrule\end{tabularx}\end{table}
+
+Ba nguyên tắc thiết kế đáng chú ý:
+\begin{itemize}
+\item \textbf{Hai cách xác thực.} Các route quản trị dùng thẻ đăng nhập Cognito. Riêng \code{/predict} dùng khóa API của từng deployment, để ứng dụng khách không cần tài khoản người dùng.
+\item \textbf{Xử lý bất đồng bộ.} \code{POST /jobs} không chờ huấn luyện xong mà trả mã 202 kèm mã thí nghiệm. Giao diện tự hỏi lại trạng thái định kỳ.
+\item \textbf{Không truyền tệp qua API.} Tệp dữ liệu đi thẳng từ trình duyệt vào S3 bằng đường dẫn có chữ ký~\cite{s3presign}, nên API luôn nhẹ và nhanh.
+\end{itemize}
+Danh sách đầy đủ các route và ví dụ gọi API nằm ở Phụ lục~\ref{app:api}.
+
+\subsection{Giao diện thực tế}
+Các ảnh dưới đây được chụp từ Stratus chạy trên máy cá nhân (Docker Compose với LocalStack), với hai bộ dữ liệu minh họa tự tạo: thông tin khách hàng (600 dòng, phân loại) và giá nhà (500 dòng, hồi quy). Mô hình được huấn luyện thật bằng AutoGluon; các con số trên ảnh là kết quả chạy thật trên dữ liệu minh họa này.
+
+\textbf{Tải dữ liệu.} Ở bước ``Dữ liệu'' của trình hướng dẫn (Hình~\ref{fig:ui-upload}), người dùng kéo thả tệp CSV. Trình duyệt kiểm tra cấu trúc ngay trên máy và hiện năm dòng đầu. Người dùng chọn cột mục tiêu, các bước tiền xử lý và cột cần bỏ. Bên phải là quy chuẩn dữ liệu kèm ví dụ, giúp người dùng biết tệp cần có dạng thế nào.
+
+\begin{figure}[tbp]
+\centering
+\setlength{\fboxsep}{0pt}
+\fcolorbox{reportline}{white}{\includegraphics[width=.72\textwidth]{figures/screenshots/07-upload.png}}
+\caption{Bước tải dữ liệu: xem trước tệp, chọn cột mục tiêu và tiền xử lý.}
+\label{fig:ui-upload}
+\end{figure}
+
+\textbf{Hồ sơ dữ liệu.} Sau khi tải lên, hệ thống lập hồ sơ dữ liệu (Hình~\ref{fig:ui-profile}). Bộ dữ liệu khách hàng có 601 dòng, 8 cột, 17 giá trị thiếu và 1 dòng trùng. Người dùng thấy ngay các vấn đề chất lượng trước khi huấn luyện.
+
+\begin{figure}[tbp]
+\centering
+\setlength{\fboxsep}{0pt}
+\fcolorbox{reportline}{white}{\includegraphics[width=.6\textwidth]{figures/screenshots/08-data-profile.png}}
+\caption{Hồ sơ dữ liệu: số dòng, số cột, giá trị thiếu, dòng trùng và bản xem trước.}
+\label{fig:ui-profile}
+\end{figure}
+
+\textbf{Kết quả huấn luyện.} Khi thí nghiệm hoàn tất, trang kết quả (Hình~\ref{fig:ui-train}) hiện ba chỉ số trên tập kiểm tra giữ riêng (accuracy 0,76; balanced accuracy 0,76; F1 0,76), đường cong huấn luyện qua từng vòng, ma trận nhầm lẫn và bảng xếp hạng mô hình. Với bài toán giá nhà, mô hình đạt R² 0,96. Đường cong cho thấy sai số trên tập kiểm định giảm rồi đi ngang, dấu hiệu mô hình đã học đủ.
+
+\begin{figure}[tbp]
+\centering
+\setlength{\fboxsep}{0pt}
+\fcolorbox{reportline}{white}{\includegraphics[width=.85\textwidth]{figures/screenshots/09-train-result.png}}
+\caption{Trang kết quả huấn luyện: chỉ số, đường cong huấn luyện, ma trận nhầm lẫn, bảng xếp hạng.}
+\label{fig:ui-train}
+\end{figure}
+
+\textbf{Dự đoán.} Sau khi triển khai, Playground (Hình~\ref{fig:ui-playground}) cho phép điền thông tin một khách hàng mới và nhận kết quả ngay. Với khách hàng mới dùng dịch vụ 3 tháng và đã gọi hỗ trợ 4 lần, mô hình dự đoán \textit{yes} (có nguy cơ rời bỏ) sau 67 ms. Phía dưới là lệnh cURL tương ứng để lập trình viên tích hợp vào ứng dụng của mình.
+
+\begin{figure}[tbp]
+\centering
+\setlength{\fboxsep}{0pt}
+\fcolorbox{reportline}{white}{\includegraphics[width=.72\textwidth]{figures/screenshots/10-playground.png}}
+\caption{Playground: nhập dữ liệu mới, nhận dự đoán và lệnh cURL để tích hợp.}
+\label{fig:ui-playground}
+\end{figure}
+
+\subsection{Triển khai lên đám mây}
+Toàn bộ hạ tầng được mô tả bằng CloudFormation, nên việc triển khai là một quy trình lặp lại được:
+\begin{enumerate}
+\item \textbf{Đóng gói:} build Docker image của backend (gồm AutoGluon, LightGBM, PyTorch CPU) và đẩy lên ECR.
+\item \textbf{Dựng hạ tầng:} CloudFormation tạo mạng VPC, S3, DynamoDB, SQS, Lambda, API Gateway, Cognito, máy EC2 và cảnh báo.
+\item \textbf{Phát hành giao diện:} ghi địa chỉ API và cấu hình đăng nhập vào frontend; Cloudflare tự build và phát hành khi có commit mới.
+\item \textbf{Mời người dùng:} quản trị viên tạo tài khoản trên Cognito; người dùng đổi mật khẩu ở lần đăng nhập đầu.
+\end{enumerate}
+Bản production đang chạy tại region Sydney (ap-southeast-2). Lệnh và tham số cụ thể nằm ở Phụ lục~\ref{app:commands}.

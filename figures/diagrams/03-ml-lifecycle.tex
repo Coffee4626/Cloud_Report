@@ -1,0 +1,21 @@
+\input{figures/diagrams/style.inc}
+% Quy trình thủ công để có một mô hình AI dự đoán: nhiều bước, mỗi bước một thách thức và một kỹ năng
+\newcommand{\skill}[3]{\node[anchor=north east,fill=#2!12,text=#2!80!black,rounded corners=3pt,inner xsep=5pt,inner ysep=2.5pt,font=\sffamily\bfseries\fontsize{7.4}{8.5}\selectfont] at ($(#1.south east)+(-.05,-.1)$) {Cần: #3};}
+\begin{tikzpicture}
+\path[use as bounding box] (-.2,-.75) rectangle (16.2,8.3);
+\node[heading] at (.2,7.8) {Quy trình để có một mô hình AI dự đoán};
+\node[note,anchor=west] at (.2,7.25) {Mỗi bước có thách thức riêng và cần một kỹ năng riêng};
+\component{d}{2.5}{5.6}{4.5}{blue}{database}{Làm sạch dữ liệu}{Dữ liệu thiếu, trùng, sai định dạng; nguy cơ rò rỉ thông tin}
+\component{p}{8}{5.6}{4.5}{teal}{sliders-h}{Chọn thuật toán}{Hàng chục thuật toán, hàng trăm tổ hợp tham số}
+\component{t}{13.5}{5.6}{4.5}{amber}{microchip}{Huấn luyện}{Cần máy đủ mạnh, cài đúng thư viện và phiên bản}
+\component{u}{2.5}{2.1}{4.5}{coral}{tools}{Vận hành và bảo trì}{Giám sát, cập nhật, huấn luyện lại khi dữ liệu đổi}
+\component{s}{8}{2.1}{4.5}{violet}{rocket}{Triển khai dịch vụ}{Viết API, dựng máy chủ, bảo mật, co giãn}
+\component{e}{13.5}{2.1}{4.5}{blue}{chart-bar}{Đánh giá}{Chọn đúng chỉ số; tránh mô hình chỉ ``học thuộc''}
+\skill{d}{blue}{Kỹ sư dữ liệu}\skill{p}{teal}{Khoa học dữ liệu}\skill{t}{amber}{Kỹ sư ML}
+\skill{e}{blue}{Khoa học dữ liệu}\skill{s}{violet}{DevOps, Cloud}\skill{u}{coral}{MLOps}
+\stepnum{d}{1}{blue}\stepnum{p}{2}{teal}\stepnum{t}{3}{amber}\stepnum{e}{4}{blue}\stepnum{s}{5}{violet}\stepnum{u}{6}{coral}
+\draw[flow] (d)--(p);\draw[flow] (p)--(t);\draw[flow] (t)--(e);\draw[flow] (e)--(s);\draw[flow] (s)--(u);
+\draw[draw=coral!60,dashed,line width=.8pt,rounded corners=5pt,-{Latex}] (u.west)--(-.1,2.1)--(-.1,5.6)--(d.west);
+\node[note,text=coral!80!black] at (8,-.5) {Dữ liệu thay đổi theo thời gian: vòng lặp bắt đầu lại từ bước 1};
+\end{tikzpicture}
+\end{document}

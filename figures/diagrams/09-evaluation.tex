@@ -1,0 +1,10 @@
+\input{figures/diagrams/style.inc}
+\begin{tikzpicture}
+\path[use as bounding box] (0,-.3) rectangle (16,6.6);
+\node[heading] at (.2,6.1) {Đọc kết quả theo câu hỏi nghiệp vụ};
+\component{a}{4}{4.3}{7.2}{blue}{check-circle}{Mô hình đoán đúng bao nhiêu?}{Accuracy tóm tắt tỷ lệ dự đoán đúng. Balanced accuracy giúp nhìn đều các lớp.}
+\component{b}{12}{4.3}{7.2}{violet}{search}{Mô hình đang nhầm ở đâu?}{Confusion matrix cho thấy nhầm giữa các lớp. F1 hỗ trợ đọc precision và recall cùng nhau.}
+\component{c}{4}{1.7}{7.2}{teal}{chart-line}{Ước lượng lệch bao xa?}{MAE và RMSE biểu diễn độ lớn sai số; đọc cùng đơn vị giá trị cần dự đoán.}
+\component{d}{12}{1.7}{7.2}{amber}{chart-bar}{Có học tốt trên dữ liệu mới?}{So sánh train, validation và test; xem learning curves thay vì chỉ chọn điểm số cao nhất.}
+\end{tikzpicture}
+\end{document}

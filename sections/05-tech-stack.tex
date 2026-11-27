@@ -1,34 +1,19 @@
-\section{Tech stack}
+\section{Công nghệ sử dụng}
+Có thể hình dung Stratus như một tòa nhà nhiều tầng: trên cùng là màn hình người dùng nhìn thấy, bên dưới lần lượt là phân phối web, xử lý yêu cầu, học máy, đóng gói phần mềm và dựng hạ tầng. Hình~\ref{fig:tech-stack} tóm tắt công nghệ ở từng tầng và lý do sử dụng. Phiên bản cụ thể nằm ở Phụ lục~\ref{app:versions}.
 
-Hệ thống dùng React + TypeScript cho giao diện, Python cho toàn bộ backend và AutoGluon/LightGBM cho học máy; mọi dịch vụ backend chạy từ \textbf{một Docker image duy nhất}.
-
-\begin{table}[H]
+\begin{figure}[tbp]
 \centering
-\caption{Công nghệ sử dụng}
-\small
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{1.8cm} L}
-\toprule
-\textbf{Lớp} & \textbf{Công nghệ} & \textbf{Phiên bản} & \textbf{Vai trò / lý do lựa chọn} \\
-\midrule
-Frontend & React & 19 & Xây dựng giao diện dạng component: landing, wizard tạo thí nghiệm, registry, playground \\
-Frontend & TypeScript & 5.7 & Kiểu tĩnh cho model dữ liệu API, giảm lỗi khi giao diện lớn (khoảng 6.700 dòng) \\
-Frontend & Vite & 6 & Dev server nhanh, proxy \code{/api} sang backend, build tĩnh \\
-Frontend & lucide-react & 0.468 & Bộ icon SVG nhẹ \\
-Frontend & SVG tự vẽ & -- & Đường cong học, confusion matrix, sơ đồ pipeline mà không cần thư viện chart \\
-Frontend & Nginx & 1.27 & Phục vụ file tĩnh trong container khi chạy local \\
-Frontend & Runtime config (\code{config.js}) & -- & Sinh khi build từ biến môi trường, đổi địa chỉ API/đăng nhập mà không sửa code \\
-Backend & Python & 3.12 & Ngôn ngữ chung cho API, worker và suy luận, cùng hệ sinh thái với thư viện ML \\
-Backend & boto3 & 1.40+ & SDK truy cập lưu trữ đối tượng, hàng đợi, cơ sở dữ liệu NoSQL \\
-Học máy & AutoGluon Tabular & 1.4.0 & AutoML: tự xử lý đặc trưng, chia validation, chọn cấu hình \\
-Học máy & LightGBM & qua AutoGluon & Gradient boosting nhanh, chạy tốt trên CPU, giữ image nhỏ \\
-Đóng gói & Docker, Docker Compose & Compose v2 & Một image cho API, worker, inference, DLQ; Compose dựng toàn bộ hệ thống trên máy cá nhân \\
-Local & LocalStack & 4.0.3 & Giả lập S3, SQS, DynamoDB để phát triển mà không tốn phí \\
-Kiểm thử & unittest + Moto & Moto 5 & Unit/integration test backend với dịch vụ giả lập \\
-Kiểm thử & Node test runner & Node 22 & Test logic dữ liệu và cấu hình frontend \\
-Kiểm thử & Smoke test (\code{scripts/\allowbreak smoke.py}) & -- & Chạy thật upload $\rightarrow$ train $\rightarrow$ deploy $\rightarrow$ predict cho cả phân loại và hồi quy \\
-CI & GitHub Actions & -- & Mỗi push: test backend, lint template hạ tầng, test + build frontend \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\includegraphics[width=\textwidth]{figures/diagrams/11-tech-stack.pdf}
+\caption{Các công nghệ sử dụng trong Stratus theo tầng, kèm vai trò của từng nhóm.}
+\label{fig:tech-stack}
+\end{figure}
 
-\textbf{Mẫu thiết kế backend:} Strategy (\code{MLTask} cho từng loại bài toán), Factory với danh sách đăng ký tường minh (\code{TaskFactory}, không import code từ input người dùng), Template Method (\code{TabularTask}), Repository/Adapter cho lưu trữ và hàng đợi, và một composition root (\code{runtime.py}) là nơi duy nhất nối service với hạ tầng cụ thể. Nhờ đó cùng một mã nguồn chạy được cả trên LocalStack và trên cloud thật.
+Mỗi hàng của hình là một tầng. Cột giữa liệt kê công nghệ cụ thể, cột phải trả lời câu hỏi ``công nghệ này để làm gì?''. Các tầng trên phụ thuộc vào tầng dưới: giao diện gọi tới phần xử lý nghiệp vụ, phần này giao việc cho tầng học máy, và tất cả được đóng gói, dựng hạ tầng bằng hai tầng cuối.
+
+
+Hai lựa chọn đáng chú ý:
+\begin{itemize}
+\item \textbf{Học máy tự động với AutoGluon và LightGBM.} LightGBM học bằng cách ghép dần nhiều cây quyết định, mỗi cây sửa sai sót của các cây trước~\cite{lgbpaper}. AutoGluon bọc thuật toán này trong một quy trình tự động: xử lý cột, huấn luyện trong giới hạn thời gian, xếp hạng, lưu và nạp mô hình~\cite{autogluonpaper}. Người dùng chỉ cần chỉ ra cột mục tiêu. Với dữ liệu ảnh, Stratus dùng PyTorch và torchvision để tinh chỉnh các mạng có sẵn như MobileNet, ResNet và DeepLabV3.
+\item \textbf{Một gói phần mềm (Docker image) cho mọi vai trò.} Lambda chạy API, máy huấn luyện và máy dự đoán dùng chung một image lưu trên ECR, chỉ khác lệnh khởi động. Mô hình học máy phụ thuộc chặt vào phiên bản thư viện. Dùng chung image bảo đảm ``học ở đâu, dùng ở đó'' luôn cùng một môi trường~\cite{lambdaimage,ecr}.
+\end{itemize}
+Mã nguồn tách \textbf{logic nghiệp vụ} khỏi \textbf{cách kết nối hạ tầng} (kiến trúc phân lớp). Vì vậy, cùng một mã chạy được trên AWS, trên máy cá nhân với LocalStack, và trong kiểm thử với dịch vụ giả lập. Thêm loại bài toán mới chỉ cần viết thêm một ``chiến lược'' huấn luyện; phần hàng đợi, triển khai và giao diện được dùng lại.

@@ -1,3 +1,52 @@
-\section{Triển khai trên cloud (sẽ bổ sung)}
+\section{Hạ tầng đám mây: Cloudflare và AWS}\label{sec:cloud}
+\subsection{Vì sao dùng hai nền tảng?}
+Giao diện chỉ là các tệp tĩnh, cần tới tay người dùng thật nhanh. Cloudflare phát chúng miễn phí qua mạng toàn cầu và tự build lại khi mã thay đổi~\cite{cfprice}. Học máy cần máy tính mạnh, lưu trữ an toàn và hàng đợi, nên đặt trên AWS. Hai phần chỉ ``biết'' nhau qua địa chỉ API và cấu hình đăng nhập, nên có thể cập nhật giao diện mà không ảnh hưởng tới phần học máy.
 
-Phần này sẽ mô tả việc ánh xạ các thành phần ở mục 4 lên dịch vụ đám mây cụ thể, cấu hình mạng, IAM, co giãn, giám sát, chi phí và kết quả kiểm thử trên môi trường thật. Nhóm sẽ hoàn thiện sau khi thiết lập xong hạ tầng.
+\subsection{Vai trò của từng dịch vụ}
+Hình~\ref{fig:service-roles} chia các dịch vụ thành bốn nhóm theo vai trò trong hệ thống. Thông số cấu hình chi tiết nằm ở Phụ lục~\ref{app:aws-config}.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/diagrams/10-service-roles.pdf}
+\caption{Các dịch vụ trong Stratus, chia theo bốn nhóm vai trò.}
+\label{fig:service-roles}
+\end{figure}
+
+Mỗi hàng của hình là một nhóm. \textbf{Tương tác người dùng} gồm các dịch vụ người dùng chạm vào đầu tiên: giao diện, đăng nhập và cổng API. \textbf{Xử lý tính toán} là nơi công việc thật sự diễn ra. \textbf{Lưu trữ dữ liệu} giữ tệp, trạng thái và môi trường chạy. \textbf{Giám sát và vận hành} giúp hệ thống được theo dõi, an toàn và trong ngân sách. Mỗi thẻ gồm tên dịch vụ, loại dịch vụ và chức năng chính. Bảng~\ref{tab:aws-services} liệt kê loại của từng dịch vụ và chức năng cụ thể của nó trong Stratus.
+
+
+\begin{longtable}{P{5.0cm} P{9.6cm}}
+\caption{Các dịch vụ trong Stratus và chức năng trong hệ thống}\label{tab:aws-services}\\
+\toprule Dịch vụ (loại) & Chức năng trong hệ thống \\\midrule\endfirsthead
+\toprule Dịch vụ (loại) & Chức năng trong hệ thống \\\midrule\endhead
+Cloudflare Workers \newline \textit{(phân phối nội dung web)} & Phát giao diện React tới trình duyệt người dùng. \\
+Amazon Cognito \newline \textit{(quản lý danh tính)} & Quản lý tài khoản và đăng nhập; chỉ người được quản trị viên mời mới có tài khoản. \\
+Amazon API Gateway \newline \textit{(cổng API)} & Cửa vào duy nhất của backend: nhận yêu cầu, kiểm tra quyền, giới hạn tần suất gọi (rate limiting). \\
+AWS Lambda \newline \textit{(tính toán phi máy chủ, serverless)} & Xử lý các việc ngắn: tạo dataset, xếp thí nghiệm, tạo deployment, chuyển tiếp yêu cầu dự đoán. \\
+Amazon SQS \newline \textit{(hàng đợi thông điệp)} & Giữ các thí nghiệm chờ huấn luyện; hàng đợi lỗi (DLQ) giữ việc thất bại nhiều lần. \\
+Amazon EC2 Auto Scaling \newline \textit{(tự động co giãn máy chủ)} & Bật máy huấn luyện khi có việc trong hàng đợi, tắt về 0 khi rảnh. \\
+Amazon EC2 \newline \textit{(máy chủ ảo)} & Chạy huấn luyện AutoGluon; một máy riêng luôn bật để phục vụ dự đoán. \\
+Amazon S3 \newline \textit{(lưu trữ đối tượng)} & Lưu tệp CSV người dùng tải lên và các mô hình đã huấn luyện. \\
+Amazon DynamoDB \newline \textit{(cơ sở dữ liệu NoSQL)} & Lưu thông tin dataset, thí nghiệm, deployment và chủ sở hữu. \\
+Amazon ECR \newline \textit{(kho container image)} & Lưu Docker image dùng chung cho Lambda và các máy EC2. \\
+Amazon CloudWatch \newline \textit{(giám sát)} & Thu log, đặt cảnh báo và ra lệnh co giãn theo độ dài hàng đợi. \\
+AWS IAM \newline \textit{(phân quyền)} & Cấp cho mỗi thành phần đúng những quyền nó cần. \\
+Amazon VPC \newline \textit{(mạng riêng ảo)} & Mạng riêng cho các máy EC2; không mở cổng nào từ Internet. \\
+AWS CloudFormation \newline \textit{(hạ tầng dạng mã)} & Dựng toàn bộ hạ tầng từ tệp mô tả YAML. \\
+AWS Budgets \newline \textit{(quản lý chi phí)} & Gửi cảnh báo khi chi phí vượt ngưỡng đặt trước. \\
+\bottomrule\end{longtable}
+
+\subsection{Tự động co giãn (Auto Scaling) để tiết kiệm}
+\emph{Co giãn} (auto scaling) nghĩa là hệ thống tự tăng hoặc giảm số máy chủ theo lượng công việc thực tế, thay vì giữ cố định. CloudWatch theo dõi hàng đợi mỗi phút. Có thí nghiệm đang chờ thì Auto Scaling bật thêm máy huấn luyện. Máy đang học tự đánh dấu ``đang bận'' (scale-in protection) để không bị tắt giữa chừng. Khi hàng đợi trống và không còn việc đang chạy trong 15 phút, số máy về 0. Máy dự đoán không tham gia cơ chế này để mô hình đã triển khai luôn trả lời được.
+
+\subsection{Bảo mật nhiều lớp}
+Stratus không dựa vào một lớp bảo vệ duy nhất. Mỗi lớp trả lời một câu hỏi riêng về quyền truy cập, như trong Bảng~\ref{tab:security}.
+\begin{table}[htbp]\centering\caption{Các lớp bảo vệ}\label{tab:security}
+\small\begin{tabularx}{\textwidth}{P{3.2cm} L}
+\toprule Lớp & Cách bảo vệ \\\midrule
+Ai được dùng web & Chỉ tài khoản được mời; đăng nhập qua Cognito với chuẩn OAuth 2.0 kèm PKCE (cơ chế chống đánh cắp mã đăng nhập)~\cite{cognito}. \\
+Ai thấy dữ liệu nào & Mọi tài nguyên gắn với chủ sở hữu; không xem hay đoán được tài nguyên của người khác. \\
+Ai được gọi dự đoán & Mỗi deployment có khóa API riêng, đổi hoặc thu hồi được ngay; hệ thống chỉ lưu dạng băm (hash) của khóa, không lưu khóa gốc. \\
+Mạng và lưu trữ & EC2 không mở cổng ra Internet; S3 riêng tư, mã hóa, chỉ nhận HTTPS; trình duyệt không giữ khóa AWS. \\
+\bottomrule\end{tabularx}\end{table}
+Toàn bộ hạ tầng được dựng bằng CloudFormation. Quy trình phát hành và lệnh cụ thể nằm ở Phụ lục~\ref{app:commands}.

@@ -1,0 +1,18 @@
+\input{figures/diagrams/style.inc}
+\begin{tikzpicture}
+\path[use as bounding box] (0,-.5) rectangle (16,7.7);
+\node[heading] at (.2,7.2) {Tách tài nguyên huấn luyện và phục vụ};
+\node[note,anchor=west] at (.2,6.65) {Minh họa cơ chế cấp phát, không phải biểu đồ đo tải};
+\node[text=amber,font=\bfseries\small,anchor=west] at (.2,5.8) {WORKER HUẤN LUYỆN};
+\fill[paper,rounded corners=6pt] (.2,3.6) rectangle (15.8,5.35);
+\draw[draw=line] (.6,4)--(15.4,4);
+\fill[amber!18] (3.3,4) rectangle (8.5,4.95);
+\draw[amber,line width=1.8pt] (.6,4)--(3.3,4)--(3.3,4.95)--(8.5,4.95)--(8.5,4)--(15.4,4);
+\node[note] at (1.7,4.65) {Không có job};\node[note,text=amber] at (5.9,4.5) {Khởi động và xử lý hàng đợi};\node[note] at (12,4.65) {Rảnh đủ thời gian: về 0};
+\node[text=teal,font=\bfseries\small,anchor=west] at (.2,2.85) {MÁY SUY LUẬN EC2};
+\fill[teal!5,rounded corners=6pt] (.2,.6) rectangle (15.8,2.4);
+\draw[teal,line width=1.8pt] (.6,1.7)--(15.4,1.7);
+\node[note,text=teal,fill=teal!5,inner sep=6pt] at (8,1.7) {Duy trì process và model cache để phục vụ API};
+\node[note,anchor=west] at (.3,-.05) {Chỉ training ASG scale-to-zero. Chi phí serving được tính riêng.};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,17 @@
+\input{figures/diagrams/style.inc}
+\begin{tikzpicture}
+\path[use as bounding box] (0,-.3) rectangle (16,6.7);
+\node[heading] at (.2,6.2) {Dữ liệu để học và dữ liệu để kiểm tra có vai trò khác nhau};
+\node[card,minimum width=15.2cm,minimum height=1.1cm] (all) at (8,4.9) {};
+\node[text=blue,font=\Large] at (1.2,4.9) {\faIcon{table}};
+\node[text=ink,font=\bfseries\small,anchor=west] at (2,4.9) {Dataset đã làm sạch và xác định cột mục tiêu};
+\node[fill=blue!9,draw=blue!25,rounded corners=7pt,minimum width=10.5cm,minimum height=2cm] (tr) at (5.65,2.55) {};
+\node[fill=teal!10,draw=teal!30,rounded corners=7pt,minimum width=4.1cm,minimum height=2cm] (te) at (13.55,2.55) {};
+\node[anchor=west,text=blue,font=\bfseries\fontsize{18}{20}\selectfont] at (.8,2.9) {80\%};
+\node[note,text width=7.8cm,anchor=west] at (2.3,2.7) {Cấp cho AutoGluon để huấn luyện.\\Framework tổ chức phần train và validation.};
+\node[text=teal,font=\bfseries\fontsize{18}{20}\selectfont] at (13.55,3) {20\%};
+\node[note,text width=3.5cm,align=center] at (13.55,2.1) {Giữ riêng để đánh giá\\khả năng dự đoán};
+\draw[flow] (all.south)--(8,3.95)-|(tr.north);\draw[flow] (8,3.95)-|(te.north);
+\tag{8}{.55}{violet}{Test không tham gia fit; seed cố định, phân tầng theo lớp khi phù hợp}
+\end{tikzpicture}
+\end{document}

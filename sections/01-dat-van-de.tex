@@ -1,14 +1,70 @@
-\section{Đặt vấn đề}
+\section{Bài toán và giải pháp}
+\subsection{Đặt vấn đề}
+Trí tuệ nhân tạo (AI) đã trở thành công cụ phổ biến trong doanh nghiệp. Khảo sát của McKinsey đầu năm 2024 trên 1.363 tổ chức cho thấy 72\% đã ứng dụng AI trong ít nhất một bộ phận, tăng mạnh so với khoảng 50\% của các năm trước~\cite{mckinsey}. Tuy nhiên, \textbf{ứng dụng thử} và \textbf{đưa vào vận hành thật} là hai chuyện rất khác nhau. Theo Gartner, chỉ 48\% dự án AI đi được tới giai đoạn vận hành, và trung bình mất 8 tháng để biến một nguyên mẫu thành hệ thống chạy thật~\cite{gartnerprod}. Gartner cũng dự báo ít nhất 30\% dự án AI tạo sinh sẽ bị bỏ dở sau giai đoạn thử nghiệm vào cuối năm 2025. Nguyên nhân chính là dữ liệu kém chất lượng, kiểm soát rủi ro chưa đủ, chi phí tăng và giá trị kinh doanh không rõ ràng~\cite{gartnergenai}.
 
-Nhóm xây dựng \textbf{Stratus -- Cloud AutoML Studio}: một nền tảng web cho phép người không chuyên về học máy đi trọn quy trình \textbf{CSV $\rightarrow$ tiền xử lý $\rightarrow$ huấn luyện $\rightarrow$ triển khai $\rightarrow$ dự đoán} mà không phải tự cài đặt môi trường ML hay quản lý máy chủ.
+\begin{table}[htbp]\centering\caption{Một số số liệu về khoảng cách giữa thử nghiệm và vận hành AI}\label{tab:ai-stats}
+\small\begin{tabularx}{\textwidth}{P{2.1cm} L P{3.4cm}}
+\toprule Số liệu & Ý nghĩa & Nguồn \\\midrule
+72\% & Tổ chức đã ứng dụng AI ở ít nhất một bộ phận (khảo sát 1.363 tổ chức). & McKinsey, 2024~\cite{mckinsey} \\
+42\% / 40\% & Doanh nghiệp lớn đã triển khai AI / mới dừng ở tìm hiểu, thử nghiệm. & IBM, 2024~\cite{ibm} \\
+48\% & Dự án AI đi được tới giai đoạn vận hành; phần còn lại dừng ở nguyên mẫu. & Gartner, 2024~\cite{gartnerprod} \\
+8 tháng & Thời gian trung bình từ nguyên mẫu AI đến hệ thống vận hành. & Gartner, 2024~\cite{gartnerprod} \\
+$\geq$ 30\% & Dự án AI tạo sinh dự kiến bị bỏ sau thử nghiệm (đến cuối 2025). & Gartner, 2024~\cite{gartnergenai} \\
+33\% / 25\% / 22\% & Rào cản: thiếu kỹ năng AI / dữ liệu phức tạp / khó tích hợp và mở rộng. & IBM, 2024~\cite{ibm} \\
+\bottomrule\end{tabularx}\end{table}
 
-Trong thực tế, nhiều doanh nghiệp vừa và nhỏ, phòng ban nghiệp vụ hoặc sinh viên có sẵn dữ liệu dạng bảng (khách hàng, giao dịch, bán hàng) và muốn trả lời các câu hỏi như ``khách hàng nào sắp rời bỏ dịch vụ?'' hay ``doanh thu tháng tới khoảng bao nhiêu?''. Để làm được, họ thường gặp các rào cản sau:
+Bảng~\ref{tab:ai-stats} cho thấy một nghịch lý: nhu cầu dùng AI rất lớn, nhưng hơn một nửa số dự án không đi được tới đích. Rào cản không nằm ở việc thiếu dữ liệu hay thiếu ý tưởng, mà ở \textbf{kỹ thuật}: thiếu người có kỹ năng, dữ liệu khó xử lý, và khó đưa mô hình vào hệ thống đang chạy. Với doanh nghiệp vừa và nhỏ, vốn không có đội ngũ chuyên về dữ liệu, khoảng cách này còn lớn hơn.
 
+\subsection{Thách thức kỹ thuật khi xây dựng và duy trì mô hình AI}
+Để có một mô hình AI dự đoán dùng được, người làm phải đi qua ít nhất sáu bước như trong Hình~\ref{fig:ml-lifecycle}. Mỗi bước có thách thức riêng và đòi hỏi một kỹ năng riêng: kỹ sư dữ liệu để làm sạch dữ liệu, nhà khoa học dữ liệu để chọn thuật toán và đánh giá, kỹ sư ML để huấn luyện, kỹ sư DevOps hoặc Cloud để triển khai, và MLOps để vận hành lâu dài.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/diagrams/03-ml-lifecycle.pdf}
+\caption{Quy trình để có một mô hình AI dự đoán: nhiều bước, mỗi bước cần một kỹ năng riêng.}
+\label{fig:ml-lifecycle}
+\end{figure}
+
+Có thể chia các thách thức thành hai nhóm:
 \begin{itemize}
-  \item \textbf{Rào cản kỹ năng:} cần biết Python, pandas, chọn thuật toán, chia tập train/test, đánh giá mô hình.
-  \item \textbf{Rào cản hạ tầng:} huấn luyện cần máy đủ mạnh; để máy chạy liên tục thì tốn chi phí, tắt đi thì không có sẵn khi cần.
-  \item \textbf{Rào cản đưa vào sử dụng:} một mô hình nằm trong notebook không thể gọi được từ ứng dụng khác; cần đóng gói, cấp endpoint, bảo vệ bằng khóa truy cập.
-  \item \textbf{Rào cản quản lý:} khó theo dõi các lần thử nghiệm, phiên bản dữ liệu, kết quả đánh giá và mô hình nào đang được dùng.
+\item \textbf{Thách thức tiếp cận.} Người làm nghiệp vụ hiểu rõ dữ liệu và mục tiêu, nhưng phải tự cài môi trường Python, chọn trong hàng chục thuật toán, chia tập dữ liệu đúng cách và đọc đúng chỉ số. Chỉ một sai sót nhỏ, như để lọt thông tin của tương lai vào dữ liệu học, cũng cho ra mô hình có điểm số cao nhưng vô dụng khi dùng thật.
+\item \textbf{Thách thức bảo trì.} Nghiên cứu của Google về ``nợ kỹ thuật'' trong hệ thống học máy chỉ ra rằng mã huấn luyện mô hình chỉ chiếm một phần rất nhỏ của một hệ thống ML thực tế. Phần lớn còn lại là thu thập dữ liệu, cấu hình, quản lý tài nguyên, phục vụ dự đoán và giám sát~\cite{debt}. Mô hình phụ thuộc chặt vào phiên bản thư viện lúc huấn luyện. Khi dữ liệu thay đổi, mô hình phải được huấn luyện lại. Máy chủ phục vụ phải chạy liên tục và được bảo mật. Mỗi phần này đều tốn công duy trì lâu dài.
 \end{itemize}
 
-Bài toán đặt ra là xây dựng một hệ thống AutoML chạy trên nền tảng đám mây, giao diện tiếng Việt, tự động hóa toàn bộ vòng đời mô hình cho dữ liệu dạng bảng; tài nguyên tính toán chỉ được cấp khi có việc và tự thu hồi khi rảnh.
+\begin{problembox}{Vấn đề cần giải quyết}
+Làm thế nào để người có dữ liệu nhưng ít kinh nghiệm AI tự xây dựng, đánh giá và sử dụng được mô hình dự đoán, mà không phải tự cài môi trường học máy, quản lý máy chủ hay viết API phục vụ mô hình, đồng thời hệ thống vẫn dễ bảo trì và tiết kiệm chi phí?
+\end{problembox}
+
+\subsection{Giải pháp: Stratus}
+Stratus là một nền tảng học máy tự động hóa trên điện toán đám mây, với giao diện web bằng tiếng Việt. Người dùng chỉ cần tải tệp CSV và chọn cột cần dự đoán. Năm bước còn lại của Hình~\ref{fig:ml-lifecycle} do hệ thống đảm nhận:
+\begin{itemize}
+\item \textbf{Chọn thuật toán và huấn luyện} được tự động hóa bằng AutoML (AutoGluon, LightGBM) trên máy chủ do hệ thống tự bật khi có việc.
+\item \textbf{Đánh giá} được thực hiện trên phần dữ liệu giữ riêng, kết quả trình bày bằng biểu đồ dễ đọc.
+\item \textbf{Triển khai} chỉ cần một lần bấm: hệ thống cấp địa chỉ API (endpoint) và khóa truy cập (API key).
+\item \textbf{Vận hành} được hạ tầng đám mây lo: hàng đợi (queue), tự động co giãn (auto scaling), giám sát và phân quyền.
+\end{itemize}
+Huấn luyện và dự đoán có nhịp rất khác nhau. Huấn luyện chỉ chạy khi có dữ liệu mới, còn dự đoán diễn ra mỗi khi ứng dụng cần. Vì vậy, Stratus tách hai phần này lên hai nhóm máy riêng: máy huấn luyện tắt được khi rảnh, còn máy dự đoán luôn sẵn sàng.
+
+\subsection{Yêu cầu hệ thống}
+\begin{table}[htbp]\centering\caption{Yêu cầu chức năng chính}\label{tab:requirements}
+\small\begin{tabularx}{\textwidth}{P{2.8cm} L}
+\toprule Nhóm & Hệ thống phải làm được \\\midrule
+Tài khoản & Đăng nhập an toàn; chỉ người được mời mới vào được. \\
+Dữ liệu & Tải CSV, xem chất lượng dữ liệu, làm sạch và lưu thành phiên bản mới. \\
+Thí nghiệm & Tạo, theo dõi, hủy, chạy lại; hỗ trợ phân loại, hồi quy dữ liệu bảng, phân loại ảnh và phân đoạn ảnh. \\
+Đánh giá & Bảng xếp hạng mô hình, chỉ số trên dữ liệu giữ riêng, ma trận nhầm lẫn. \\
+Triển khai & Tạo địa chỉ dự đoán; cấp, đổi và thu hồi khóa API. \\
+Dự đoán & Nhận dữ liệu JSON, kiểm tra đủ cột, trả kết quả. \\
+\bottomrule\end{tabularx}\end{table}
+Về phi chức năng, hệ thống cần \textbf{tự động co giãn} (auto scaling: tự tăng, giảm số máy theo lượng việc; máy huấn luyện về 0 khi rảnh), \textbf{chịu lỗi} (fault tolerance: sự cố không làm hỏng kết quả), \textbf{riêng tư} (mỗi người chỉ thấy dữ liệu của mình) và \textbf{dễ triển khai} (Infrastructure as Code: hạ tầng được mô tả bằng tệp mã).
+
+\subsection{Điểm mới so với cách làm thông thường}
+\begin{table}[htbp]\centering\caption{So sánh Stratus với các cách làm khác}
+\small\begin{tabularx}{\textwidth}{P{2.8cm} L L L}
+\toprule & Notebook thủ công & Thư viện AutoML & Stratus \\\midrule
+Cách dùng & Viết code & Gọi hàm Python & Giao diện web tiếng Việt \\
+Môi trường & Cài theo từng máy & Tự cài thư viện & Một Docker image dùng chung \\
+Phục vụ dự đoán & Tự dựng server & Phải xây thêm & API có khóa, Playground \\
+Tài nguyên & Máy cố định & Tùy nơi chạy & Hàng đợi + Auto Scaling \\
+\bottomrule\end{tabularx}\end{table}
+Đóng góp của đồ án nằm ở \textbf{thiết kế và tích hợp hệ thống} trên điện toán đám mây; thuật toán LightGBM và framework AutoGluon được kế thừa từ các công trình đã công bố~\cite{automlbook,nist}.

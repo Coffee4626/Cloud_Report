@@ -1,0 +1,56 @@
+\section{Kiểm thử và vận hành}
+\subsection{Kiểm thử tự động}
+Kiểm thử được chia theo từng lớp của kiến trúc, từ hàm xử lý dữ liệu nhỏ nhất tới chạy thử toàn bộ hệ thống với mô hình thật. Bảng~\ref{tab:tests} tóm tắt kết quả.
+
+\begin{table}[htbp]\centering\caption{Kết quả kiểm thử}\label{tab:tests}
+\small\begin{tabularx}{\textwidth}{P{3.8cm} P{2.3cm} L}
+\toprule Hạng mục & Kết quả & Kiểm tra điều gì \\\midrule
+Kiểm thử backend & 50/50 đạt & Dữ liệu bảng và ảnh, thí nghiệm, phiếu nhận việc, quyền sở hữu, khóa API, máy dự đoán (AWS giả lập bằng Moto). \\
+Kiểm thử giao diện & 17/17 đạt & Đọc CSV/ZIP, cấu hình, đăng nhập. \\
+Build và hạ tầng & Hợp lệ & Mã TypeScript, tệp CloudFormation, script triển khai. \\
+Chạy thử dữ liệu bảng & Accuracy 0,76; R² 0,96 & Trọn quy trình tải lên $\rightarrow$ huấn luyện $\rightarrow$ triển khai $\rightarrow$ dự đoán (Mục~\ref{sec:impl}). \\
+Gọi với khóa sai & HTTP 401 & Endpoint thực sự kiểm tra khóa. \\
+\bottomrule\end{tabularx}\end{table}
+
+\subsection{Kiểm chứng trên AWS}
+Bốn mô hình ảnh đã được huấn luyện và triển khai thật trên hạ tầng AWS production. Mỗi lượt đi qua đủ các bước: tải ZIP thẳng vào S3, kiểm tra ảnh và mặt nạ, xếp hàng SQS, huấn luyện trên EC2, lưu mô hình, triển khai và dự đoán. Bảng~\ref{tab:aws-verify} ghi lại thời gian phản hồi của lần gọi dự đoán đầu tiên (phải nạp mô hình) và lần tiếp theo (mô hình đã có trong bộ nhớ đệm).
+
+\begin{table}[htbp]\centering\caption{Kiểm chứng bốn mô hình ảnh trên AWS}\label{tab:aws-verify}
+\small\begin{tabularx}{\textwidth}{L P{3.4cm} P{4.2cm}}
+\toprule Mô hình & Bài toán & Dự đoán lần đầu / lần sau \\\midrule
+MobileNet V3 Small & Phân loại ảnh & 2.427 ms / 1.110 ms \\
+ResNet-18 & Phân loại ảnh & 1.766 ms / 1.044 ms \\
+U-Net Small & Phân đoạn ngữ nghĩa & 1.166 ms / 1.012 ms \\
+DeepLabV3 MobileNet & Phân đoạn ngữ nghĩa & 1.682 ms / 1.197 ms \\
+\bottomrule\end{tabularx}\end{table}
+Lần gọi sau luôn nhanh hơn lần đầu, chứng tỏ bộ nhớ đệm mô hình hoạt động đúng. Các chỉ số được đo trên bộ dữ liệu tổng hợp rất nhỏ, nên chỉ xác nhận hệ thống chạy đúng, không phải đánh giá chất lượng mô hình hay hiệu năng dưới tải lớn.
+
+Trong lượt kiểm chứng này, cơ chế tự động co giãn cũng được quan sát trực tiếp. Khi bốn thí nghiệm vào hàng đợi, cảnh báo SQS tự tăng số máy huấn luyện từ 0 lên 1. Bốn thí nghiệm hoàn tất sau khoảng 2 phút. Khi hàng đợi trống, nhóm máy trở về 0, còn máy dự đoán vẫn tiếp tục phục vụ.
+
+\subsection{Chi phí vận hành}
+Huấn luyện diễn ra theo đợt, còn dự đoán cần sẵn sàng liên tục. Tách hai nhóm máy, kết hợp cơ chế tự động co giãn, giúp chỉ trả tiền máy huấn luyện khi thật sự có việc (Hình~\ref{fig:scaling}).
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=.8\textwidth]{figures/diagrams/08-scaling.pdf}
+\caption{Máy huấn luyện bật/tắt theo đợt công việc; máy dự đoán được duy trì riêng.}
+\label{fig:scaling}
+\end{figure}
+
+Đường trên của hình là máy huấn luyện: chỉ bật khi hàng đợi có việc, rảnh đủ lâu thì về 0. Đường dưới là máy dự đoán: chạy liên tục để phục vụ API. Bảng~\ref{tab:cost} so sánh chi phí của cách làm này với việc để máy huấn luyện chạy cả tháng.
+
+\begin{table}[htbp]\centering\caption{Ước tính chi phí tháng (giả định 100 thí nghiệm, 50 giờ huấn luyện, 0,12 USD/giờ)}\label{tab:cost}
+\small\begin{tabularx}{\textwidth}{L P{3.3cm} P{3.3cm}}
+\toprule Hạng mục & Tự tắt khi rảnh & Chạy cả tháng \\\midrule
+Máy huấn luyện & $\approx$ 6 USD & $\approx$ 87,60 USD \\
+Máy dự đoán (máy + ổ đĩa + IPv4) & $\approx$ 94,25 USD & $\approx$ 94,25 USD \\
+\midrule
+\textbf{Tổng (kèm lưu trữ, API, log)} & \textbf{$\approx$ 100--110 USD} & \textbf{$\approx$ 190 USD} \\
+\bottomrule\end{tabularx}\end{table}
+Đây là ước tính từ giả thiết, chưa gồm thuế và truyền dữ liệu~\cite{ec2price,lambdaprice,apiprice}. Riêng máy huấn luyện, chi phí giảm khoảng 93\%. Giao diện trên Cloudflare gần như không tốn phí~\cite{cfprice}. Ngoài ra, Stratus còn bốn cơ chế giữ chi phí trong tầm kiểm soát:
+\begin{itemize}
+\item \textbf{Giới hạn số máy:} nhóm huấn luyện có số máy tối đa, dù hàng đợi dài đến đâu.
+\item \textbf{Dọn tệp tạm:} tệp tải lên dở dang tự bị xóa sau 1 ngày.
+\item \textbf{Giới hạn log:} log chỉ giữ 7 ngày, tránh phí lưu trữ tích lũy.
+\item \textbf{Cảnh báo ngân sách:} AWS Budgets gửi email khi chi phí vượt 80\% ngưỡng đặt trước.
+\end{itemize}
